@@ -18,6 +18,14 @@ export function startSiteAnalytics(win:AnalyticsWindow=window,doc:Document=docum
   try{
     const target=analyticsTarget(win.location.href);
     if(!target||doc.getElementById(SCRIPT_ID))return false;
+    try{
+      if(!doc.getElementById('momo-pages-analytics')){
+        const script=doc.createElement('script');
+        script.id='momo-pages-analytics';script.async=true;script.referrerPolicy='origin';
+        script.src='https://stats.breezymomo.com/momo-pages-analytics.js';
+        doc.head.append(script);
+      }
+    }catch{/* Umami initialization is independent of Baidu. */}
     const queue=win._hmt??([] as unknown[][]);win._hmt=queue;
     queue.push(['_setAutoPageview',false]);
     queue.push(['_setAutoEventTracking',false]);

@@ -20,7 +20,10 @@ describe('official-site analytics',()=>{
     const {win,doc,scripts}=environment(official+'?project=SECRET#pose=PRIVATE');
     expect(startSiteAnalytics(win,doc)).toBe(true);expect(startSiteAnalytics(win,doc)).toBe(false);
     expect(win._hmt).toEqual([['_setAutoPageview',false],['_setAutoEventTracking',false],['_setReferrerOverride','https://example.com/'],['_trackPageview','/MomoPoseForge/']]);
-    expect(scripts).toHaveLength(1);expect(scripts[0]).toMatchObject({id:'momo-site-analytics',src:'https://hm.baidu.com/hm.js?224b1fd988ecb72d0d8640b984083207',async:true,referrerPolicy:'origin'});
+    expect(scripts).toEqual([
+      {id:'momo-pages-analytics',src:'https://stats.breezymomo.com/momo-pages-analytics.js',async:true,referrerPolicy:'origin'},
+      {id:'momo-site-analytics',src:'https://hm.baidu.com/hm.js?224b1fd988ecb72d0d8640b984083207',async:true,referrerPolicy:'origin'},
+    ]);
     expect(JSON.stringify([win._hmt,scripts])).not.toMatch(/SECRET|PRIVATE|private/);
   });
   it('does not initialize a tracker or queue outside the official editor',()=>{
