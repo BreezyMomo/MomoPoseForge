@@ -1,4 +1,4 @@
-# 04 · Animation and references
+# 04 · Capturing poses, animating shots and building scenes
 
 [简体中文](04-animation-and-reference.md) · [English](04-animation-and-reference.en.md)
 
@@ -6,9 +6,9 @@
 
 ## Animation sources
 
-- **Fox native clips**: Survey, Walk and Run are included with the model.
-- **External human clips**: X Bot / Y Bot accept compatible Mixamo-hierarchy FBX / GLB animations. Supply your own files or files you have permission to use; the site does not download Mixamo content automatically.
-- **BodyChan / BodyKun**: use presets, hand poses and manual posing. External human motion retargeting is not currently available.
+- **Fox** includes Survey, Walk and Run clips.
+- **X Bot / Y Bot** accept FBX and GLB animations with a compatible Mixamo hierarchy. Supply files you own or have permission to use. The site does not download Mixamo content automatically.
+- **BodyChan / BodyKun** support presets, hand poses and manual adjustments. External human motion retargeting is currently unavailable.
 
 Animation import reads motion. **Character appearance import** replaces surfaces and clothing. Arbitrary motion mapping across different rigs is not implemented.
 
@@ -24,18 +24,38 @@ Animation import reads motion. **Character appearance import** replaces surfaces
 
 **Return to original pose** cancels preview and restores the pose from before playback. Pausing alone does not capture the pose. Switching actors or rigs ends an uncaptured preview.
 
-Motion resources and sampling state belong to each actor, but only the selected actor is previewed. This is a static pose capture workflow, not a multi-character timeline or animation editor. Human import adapts to the canonical rig while retaining its bone lengths; all source deformation is not guaranteed to match. **In-place playback** controls root translation.
+Each actor keeps its own clips and playback position. Clip preview moves only the selected actor. Imported motion uses the current character’s bone lengths, so deformation may differ from the source. Turn off **Preview in place** to retain horizontal movement.
+
+## Animate a shot with keys
+
+Capturing a frame gives you an editable pose. To use it in a sequence, open **Pose → Pose timeline**. Try making a character lean down to greet the fox.
+
+1. Select the character, set **Shot time** to zero, pose them standing upright and choose **Set key**.
+2. Move to one second, lean the character forward and choose **Set key** again. Recording at the same time updates that actor’s existing key.
+3. Select the fox and repeat the process to make it look up. **Key cast** records every visible, unlocked actor together. A shot can hold 96 keys across all actors.
+4. Select a diamond and choose **Load pose** to edit it, or change **To next key** to adjust the transition. Use the play button to preview from this shot.
+5. In **Storyboard**, set the duration and **Next shot** transition, then choose **Play storyboard**. Changing duration scales the times of the keys within the shot.
+
+Keys belong to an actor and rig. Switching rigs keeps the original rig’s keys available when you switch back. Motion can blend between shots for the same actor on the same rig. Camera transitions require matching projections. Props and lighting switch at the start of the next shot.
+
+## Set the scene and adjust lighting
+
+In **Scene → Scene workshop**, choose Classroom, Lounge, Station or Garden. A set adds editable props and applies its lighting. Existing props and actors stay in place. A single undo restores the previous scene. If the set needs more space than you have, remove unused props first.
+
+**Mood and light** offers Daylight, Overcast, Sunset, Night and Stage. Open **Edit light and backdrop** to aim the key light, set key, fill and ambient intensity, pick key and fill colors, and change the sky, horizon and floor colors. Toggle the floor and shadows independently. The reset button restores studio lighting and paper while keeping your props.
+
+All actors in a shot share its set and lighting. Scene JSON and full projects preserve both. **Opaque surface images** include the sky and floor. Transparent surface images keep the lighting on actors and props and omit the sky and floor. Line art, depth, normals and masks also omit those layers. A whole-scene GLB carries visible props. Set up the lights and background in your destination software.
+
+## Edit props and position limbs
+
+**Scene → Props** offers 24 objects in Furniture, Shapes, Interior and Outdoor. Each shot holds up to 32 props, including hidden ones. Select a prop to edit its position, dimensions, heading and color. The buttons on its row show, hide, duplicate or remove it. Positions use the bottom center as the origin. Chair height measures the seat. If a back wall blocks a rear view, hide the corresponding box in the list.
+
+On supported human rigs, select a prop with contact points, choose a wrist or foot and apply the placement. Successful placement pins the endpoint in world space. An unreachable target leaves the previous pose intact. After moving a prop, unpin and position the limb again. Adjust sitting, gripping and collisions manually. Fox supports four-paw IK, pins and FK adjustments. Automatic full-body reach and physical foot contact are unavailable for Fox.
 
 ## Use a reference image
 
-Open the viewport image control or **Reference image** in Properties. Import PNG, JPEG or WebP up to 10 MB. Adjust opacity, uniform scale and position, then lock the reference layer before posing.
+In **Scene → Reference image**, import a PNG, JPEG or WebP up to 10 MB. Adjust opacity, uniform scale and position, then lock the reference layer before posing.
 
 This shared 2D layer does not recognize bodies or generate poses. It is saved with the project but excluded from surface, line art, skeleton, depth, normal and mask images. Pose undo retains the current reference layer.
 
-## Position limbs against props
-
-In **Props**, add a chair, table, box or grip bar, up to 12 props. Set position, size and heading, select a contact point, then use the positioning controls supported by the current rig.
-
-Successful placement pins the endpoint. Unreachable placement retains the previous pose. Pins are world-space targets; moving the prop does not carry limbs with it. Unpin and position again. This is not automatic sitting, gripping or collision solving. Visible props participate in scene image exports.
-
-Next: [Cameras, five views and export](05-camera-and-export.en.md)
+Continue to [Cameras, five views and export](05-camera-and-export.en.md).

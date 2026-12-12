@@ -14,6 +14,7 @@ import {handShapeValid} from './handGestures';
 import {validSceneProps} from './sceneProps';
 import {validSymmetry} from './symmetry';
 import {validAppearance} from './characterAppearance';
+import {validWardrobe} from './wardrobe';
 import {validSoleContact} from './footContacts';
 import {normalizeViewNames} from './viewDirections';
 import {validViewSlots} from './viewCameras';
@@ -72,6 +73,7 @@ export function parseDocument(text:string,rest:PoseDocument,definition:RigDefini
   if(d.referenceImage!==undefined&&!validateReferenceImage(d.referenceImage))throw new Error('参考图片或放置设置无效，当前工程未改变');
   if(d.props!==undefined&&!validSceneProps(d.props))throw new Error('场景道具数据无效，当前工程未改变');
   if(d.appearance!==undefined&&!validAppearance(d.appearance,rig))throw new Error('角色外观与当前骨架不兼容');
+  if(d.wardrobe!==undefined&&!validWardrobe(d.wardrobe,rig,d.appearance))throw new Error('角色工坊设置无效或与当前骨架不兼容');
   return structuredClone(d);
 }
 

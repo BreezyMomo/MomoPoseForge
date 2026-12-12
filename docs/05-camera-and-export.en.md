@@ -8,9 +8,11 @@
 
 Free observation is for editing. The bottom five views update while posing, changing numeric controls, or playing animation, using the same visible scene. Each slot independently supports orthographic or perspective projection; old projects remain orthographic. Defaults are Front, Oblique, Side, Oblique high (+45°) and Oblique low (−30°). The last two are not vertical top/bottom views.
 
-Use each preview’s projection selector and − / + zoom controls; click the percentage to reset zoom to 100%. The main viewport also has a projection switch at its top left. Click a preview to use that camera in the main viewport. On narrow screens, enable Show five views in the Layout menu if the panel is hidden; its previews scroll horizontally within the panel.
+Click a thumbnail in **Cameras** to use that camera in the main viewport. To keep your current viewing direction, click the sliders icon on the thumbnail. Controls above the previews let you change projection and adjust zoom with − / +. Click the percentage to reset to 100%. Restore the **Cameras** panel from **Layout** if it is hidden.
 
-Open **Camera and frame** to change directions, names, projection, zoom and perspective field of view, or replace a slot with the current observation direction. Copying a direction preserves the slot’s projection and zoom. Choose Top (+90°) or Bottom (−90°) for true vertical views. There are still five output slots.
+In **Scene**, choose a viewport background and turn on **Rule of thirds** to check composition. The viewport color and grid stay out of exports. If you set up a scene environment, opaque color images include its backdrop and visible ground. Transparent output removes both and keeps visible props.
+
+Open **Camera and output** to change directions, names, projection, zoom and perspective field of view, or replace a slot with the current observation direction. Copying a direction preserves the slot’s projection and zoom. Choose Top (+90°) or Bottom (−90°) for true vertical views. There are still five output slots.
 
 - **Observation camera lock** prevents accidental navigation.
 - **Five-view framing lock** retains the shared center and scale. Refit explicitly when posing moves content out of frame.
@@ -31,7 +33,13 @@ Select the line-art export channel to produce `lineart.png`, optionally on a tra
 
 ## Choose channels by purpose
 
+For a single image at the current output size, open **Assets → Current view** and choose **Surface PNG** or **Line art PNG**. For transparency, turn on **Transparent character background** before downloading. Open **Images and data** for five views or additional channels.
+
+**Current view**, **Images and data** and **GLB** use the current shot’s editing pose. For multiple shots or continuous motion, use [Batch export](#batch-export). [Save a complete project](06-workspace-and-storage.en.md#choose-a-save-format) to continue editing on another device.
+
 ![Export channels, framing and previews](images/en/export.jpg)
+
+*Screenshots on this page show the previous layout. You can also open export settings from Assets in the new top bar.*
 
 | Purpose | Suggested output | Meaning |
 | --- | --- | --- |
@@ -44,13 +52,32 @@ Select the line-art export channel to produce `lineart.png`, optionally on a tra
 
 Set views, dimensions, background and channels, wait for the preview, then download the ZIP. Depth or normal export automatically includes `mask.png`; there is no separate mask checkbox. More channels and larger sizes take longer to render and compress.
 
+## Batch export
+
+Arrange shots and durations in the [storyboard](06-workspace-and-storage.en.md#arrange-shots-on-a-storyboard). Choose **Play storyboard** to check the motion, then open **Assets → Batch export**.
+
+| Preset | Sampling | ZIP contents |
+| --- | --- | --- |
+| Shot images | Opening frame of each shot, including keys at zero | Color images in `surface/`, line art in `lineart/`, or both. Optional transparency |
+| PNG sequence | Fixed frame rate, including movement between keys and transitions between shots | Color or line art numbered `0001.png`, `0002.png` and so on. Transparent by default |
+| Sprite atlas | One per shot or fixed frame rate | Transparent PNG pages in `atlas/` with matching JSON for frame rectangles, center pivots and durations |
+| AI controls | One per shot or fixed frame rate | Separate folders for depth, normals, masks, joints and applicable human OpenPose data |
+
+1. Select **First shot** and **Last shot**. Both are included. For timed output, choose 1, 2, 4, 6, 8, 12, 15, 24 or 30 FPS. Two shots of 2 seconds each produce 24 frames at 6 FPS. A 60-second shot produces exactly 240 frames at 4 FPS. Sampling begins at the start of the range and stops before its endpoint. A very short shot can fall between samples. Choose **One per shot** when every shot needs an image.
+2. Select **Native per shot** or cap the long edge at 256, 512, 768 or 1024 pixels. Each shot uses its own camera and aspect ratio without upscaling or cropping. For uniform frames, set the same dimensions on all shots before exporting. Images combine all visible actors and props. Hide other actors and props first for single-character sprites.
+3. Check the frame count, PNG count and duration. Choose **Export ZIP**. You can **Cancel export** during rendering or packing. Each batch supports up to 240 frames, 120 megapixels and 96 MiB. The pixel budget counts all image channels and includes atlas page space. If a limit is exceeded, shorten the range, lower the frame rate or reduce the long edge.
+
+**Sprite atlas** creates pages up to 2048 × 2048 pixels with 2 px gaps between cells. Use `meta.image` in `page-0001.json` to find the matching PNG. Each entry in `frames` specifies a rectangle in `frame.x/y/w/h`, measured in pixels from the upper left. Mixed sizes are centered in transparent cells. The pivot is `(0.5, 0.5)` and `duration` is in milliseconds.
+
+Every batch includes `manifest.json`. The `frames` list gives file paths, dimensions, cameras, visible actors and props in playback order. Each `timeMs` is relative to the start of the entire story. The frame lasts `durationMs` milliseconds. **Dialogue, narration and director’s notes are included in the manifest.** Review them before sharing. Batch PNGs omit subtitles and reference overlays.
+
 ## Identify actors in exported files
 
 Surfaces, line art, depth, normals and masks render the visible scene together, retaining actor/prop occlusion. Hidden actors are omitted from images and joints; locked actors are included.
 
 Human OpenPose has separate `people[]` entries with `actor_id`. Fox, BodyChan and BodyKun are not encoded as COCO humans; use generic `joints.json` or scene joints. Multi-actor `skeleton.png` can show all visible rigs while OpenPose images retain human encoding.
 
-The manifest records dimensions, views, channels and actors; asset notes retain credits. `project.scene.json` stores the scene, while legacy `project.pose.json` represents only the selected actor. Neither carries all source resources like a complete project bundle.
+When you include project data in **Images and data**, `project.scene.json` stores the current shot’s scene and legacy `project.pose.json` represents the selected actor. The image ZIP manifest records dimensions, views, channels and actors. Asset notes retain credits. Use batch ZIPs for delivery and a complete project for editing.
 
 ## Export to other 3D applications
 
@@ -73,6 +100,10 @@ Unity requires a GLB importer such as [glTFast](https://github.com/Unity-Technol
 
 The site supplies control images/data rather than generating AI images or models. The downstream model/workflow must support the selected channel, dimensions, keypoint encoding and normal convention. Files do not become conditioning inputs automatically.
 
-AI export presets and local runner materials are available. Direct ComfyUI connection/workflow integration remains a planned feature; static export is not a live ComfyUI integration.
+**Assets → Batch export → AI controls** includes `controls.json` with per-frame paths, suggested weights and channel conventions. Match the same frame number across `depth/`, `normal/`, `mask/` and `joints/`. Depth runs from white nearby to black in the distance. Check each frame’s `depthRange` in the manifest and use its mask to distinguish distant surfaces from the black background.
+
+Only frames with visible actors that support human mapping get files in `openpose/` and `keypoints/`. For example, if the first shot contains X Bot and Fox and the second shows only Fox, the second retains its joint and spatial data. The human directories skip its frame number.
+
+The batch ZIP provides data for an external workflow. For the local ControlNet runner and configuration, use the single-shot **Images and data** export with a compatible human visible and select skeleton, depth or normals. Both workflows require manual setup in external tools such as ComfyUI.
 
 Next: [Workspace and saving](06-workspace-and-storage.en.md)

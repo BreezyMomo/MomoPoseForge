@@ -30,9 +30,12 @@ export type PoseDocument = {
   props?:SceneProp[];
   symmetry?:SymmetrySettings;
   appearance?:AppearanceRef;
+  wardrobe?:import('./wardrobe').Wardrobe;
 };
 export type Preset = {
   id: string; name: string; category: string; description: string;
+  /** Local XYZ rotation deltas from the rig's bind pose, in degrees. */
+  fkDegrees?: Record<string, Vec3>;
   drop?: number; lean?: number; twist?: number; head?: number;
   hands?: Partial<Record<Effector, Vec3>>;
   feet?: Partial<Record<Effector, Vec3>>;
@@ -59,6 +62,7 @@ export type EngineInfo = {
   footContacts?:Record<string,{mode:import('./footContacts').FootContactMode;angle:number;heel:Vec3;ball:Vec3;error:number}>;
   actors?:import('./sceneDocument').ActorSummary[];activeActor?:string;actorTransform?:boolean;actorEditable?:boolean;
   motion?:MotionState;appearance?:AppearanceRef;
+  wardrobe?:import('./wardrobe').Wardrobe;
   ready: boolean; view: string; navigating:boolean; selected: string; position: Vec3; rotation: Vec3;
   pinned: boolean; orientationPinned: boolean; ground: boolean; fullBody:boolean;fixedFeet:number;fixedContacts?:number;warning: string;
   hands: { Left: string; Right: string }; boneCount: number; vertexCount: number;

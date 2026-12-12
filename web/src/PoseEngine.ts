@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {sitePath} from './sitePaths';
 import {inPresetScope,type PresetScope} from './presetScopes';
 import {MAX_PROPS,newSceneProp,validSceneProps,propAnchors,buildSceneProp,disposePropGroup,type SceneProp,type PropKind} from './sceneProps';
+import {SceneLighting,createSet,validEnvironment,type SceneEnvironment,type SetName} from './sceneEnvironment';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
@@ -32,6 +33,8 @@ import {applyFigurePreset} from './figurePresets';
 import {defaultSymmetry,symmetricLimb,limbParts,mirroredRotation,type SymmetryGroup} from './symmetry';
 import {MotionPreview} from './motionPreview';
 import {buildAppearance,validAppearance,type AppearanceRef} from './characterAppearance';
+import {compactWardrobe,validWardrobe,type Wardrobe} from './wardrobe';
+import {dressCharacter} from './wardrobeGeometry';
 import {parseCharacter} from './characterImport';
 import {characterLibrary} from './characterLibrary';
 import {parseMotionSource,checkMotionAbort,MAX_MOTION_BYTES} from './motionImport';
@@ -50,7 +53,8 @@ const CHAINS = XBOT_RIG.chains;
 const asVec = (v: THREE.Vector3): Vec3 => v.toArray() as Vec3;
 type ActorRuntime=ReturnType<PoseEngine['captureActorRuntime']>;
 type ActorSlot={id:string;name:string;visible:boolean;locked:boolean;state:ActorRuntime;drafts:Map<string,PoseDocument>};
-export type SceneLoadOptions={appearanceBytes?:(ref:AppearanceRef)=>ArrayBuffer|undefined;recoverAppearance?:(id:string,ref:AppearanceRef,error:Error)=>boolean;prepareActor?:(controller:PoseEngine,id:string)=>Promise<void>;beforeCommit?:(signal:AbortSignal)=>Promise<void>};
+export type RigDrafts=Map<string,Map<string,PoseDocument>>;
+export type SceneLoadOptions={fromSession?:boolean;rigDrafts?:RigDrafts;appearanceBytes?:(ref:AppearanceRef)=>ArrayBuffer|undefined;recoverAppearance?:(id:string,ref:AppearanceRef,error:Error)=>boolean;prepareActor?:(controller:PoseEngine,id:string)=>Promise<void>;beforeCommit?:(signal:AbortSignal)=>Promise<void>};
 
 export class PoseEngine {
   // Prototype is also used by the headless X Bot regression fixtures.
@@ -104,18 +108,24 @@ export class PoseEngine {
   cameraState=defaultCameraSettings();
   referenceImage?:ReferenceImage;
   props:SceneProp[]=[];
+  environment?:SceneEnvironment;
+  private lighting?:SceneLighting;
   propLayer?:THREE.Group;
+  private propShapes?:WeakMap<THREE.Group,string>;
   private propSignature='';
   vertexCount = 0;
   motion?:MotionPreview;
   private motionBefore?:PoseDocument;
   private motionNotify=0;
   appearance?:AppearanceRef;
+  wardrobe?:Wardrobe;
   private appearanceGroups=new Map<string,THREE.Group>();
   private originalMeshes:THREE.Mesh[]=[];
   private actors?:Map<string,ActorSlot>;
   private activeActorId='';
   actorTransform=false;
+  private cleanView=false;
+  private studioTexture?:THREE.CanvasTexture;
   private sceneLoad?:AbortController;
   private borrowingActor=0;
   private interactionBlocked=false;
@@ -135,7 +145,7 @@ export class PoseEngine {
   onInfo: (info: EngineInfo) => void;
   onCommit: (document: PoseDocument,history?:boolean) => void;
 
-  constructor(public host: HTMLDivElement, onInfo: (info: EngineInfo) => void, onCommit: (document: PoseDocument,history?:boolean) => void,rig:RigDefinition=XBOT_RIG) {
+  constructor(public host: HTMLDivElement, onInfo: (info: EngineInfo) => void, onCommit: (document: PoseDocument,history?:boolean) => void,rig:RigDefinition=XBOT_RIG,private readonly offline=false) {
     this.rigDefinition=rig;this.selected=rig.initialSelection;this.fullBody=rig.capabilities.fullBodyIK;this.ground=rig.capabilities.floor;
     this.onInfo = onInfo; this.onCommit = onCommit;
     this.scene.background = new THREE.Color('#202121');
@@ -159,17 +169,10 @@ export class PoseEngine {
     this.orbit.mouseButtons = { LEFT: undefined, MIDDLE: THREE.MOUSE.PAN, RIGHT: undefined };
     this.orbit.addEventListener('start', () => { this.view = 'free'; if(this.ready)this.onInfo(this.info()); });
     this.orbit.addEventListener('end',()=>this.commitCamera());
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#757575', 2));
-    const key = new THREE.DirectionalLight('#fff9ef', 3.4);
-    key.position.set(2.5,4,4); key.castShadow = true;
-    key.shadow.mapSize.set(2048,2048); key.shadow.bias = -.0002;
-    key.shadow.normalBias = .015;
-    Object.assign(key.shadow.camera, { left:-2, right:2, top:3, bottom:-2, near:.1, far:12 });
-    this.scene.add(key);
-    const fill = new THREE.DirectionalLight('#dce8ff', 1.5); fill.position.set(-3,2,-2); this.scene.add(fill);
     this.groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(20,20), new THREE.ShadowMaterial({ color:'#000000', opacity:.24 }));
     this.groundMesh.rotation.x = -Math.PI/2; this.groundMesh.position.y = -.006; this.groundMesh.receiveShadow = true;
     this.scene.add(this.groundMesh);
+    this.lighting=new SceneLighting(this.scene,this.groundMesh);
     this.grid = new THREE.GridHelper(8, 32, '#494d47', '#31352f'); this.grid.position.y = -.003; this.scene.add(this.grid);
     this.scene.add(this.model, this.helpers, this.gizmo, this.boneDisplay);
     this.transform = new TransformControls(this.camera, this.renderer.domElement);
@@ -197,11 +200,11 @@ export class PoseEngine {
       if(this.ready)this.onInfo(this.info());
     });
     this.resizeObserver = new ResizeObserver(() => this.resize()); this.resizeObserver.observe(this.host);
-    this.resize(); this.animate();
+    this.resize(); if(!offline)this.animate();
   }
 
   private syncNavigationTarget(){this.orbit.target.copy(this.camera.position).addScaledVector(this.camera.getWorldDirection(new V()),this.navigationDistance);}
-  private canNavigateCamera(){return !this.cameraState?.locked&&(!this.referenceImage?.visible||this.referenceImage.locked);}
+  private canNavigateCamera(){return !this.cameraState?.locked&&(this.cleanView||!this.referenceImage?.visible||this.referenceImage.locked);}
   setReferenceImage(image?:ReferenceImage){
     if(image&&!validateReferenceImage(image))throw new Error('参考图片数据无效');
     this.referenceImage=image?structuredClone(image):undefined;if(!this.canNavigateCamera())this.fly?.stop();this.orbit&&(this.orbit.enabled=!this.transform.dragging&&this.canNavigateCamera());this.commitReference();
@@ -218,14 +221,54 @@ export class PoseEngine {
     const signature=JSON.stringify(this.props??[]);if(signature===this.propSignature)return;
     this.propSignature=signature;
     if(!this.propLayer){this.propLayer=new THREE.Group();this.scene.add(this.propLayer);}
-    disposePropGroup(this.propLayer);
-    for(const prop of this.props??[])if(prop.visible)this.propLayer.add(buildSceneProp(prop));
+    // Keep unchanged geometry alive when editing or hiding a single item.
+    const old=new Map(this.propLayer.children.map(group=>[group.name,group as THREE.Group]));
+    this.propLayer.clear();
+    for(const prop of this.props??[])if(prop.visible){
+      const name='prop:'+prop.id,previous=old.get(name);
+      const shape=JSON.stringify([prop.kind,prop.size,prop.color]);
+      const reuse=previous&&this.propShapes?.get(previous)===shape;
+      const group=reuse?previous:buildSceneProp(prop);
+      if(reuse){
+        old.delete(name);
+        group.position.fromArray(prop.position);group.rotation.y=THREE.MathUtils.degToRad(prop.yaw);
+      }else{
+        (this.propShapes??=new WeakMap()).set(group,shape);
+      }
+      this.propLayer.add(group);
+    }
+    for(const group of old.values())disposePropGroup(group);
   }
   addProp(kind:PropKind){
     if((this.props?.length??0)>=MAX_PROPS)throw new Error(`最多添加 ${MAX_PROPS} 个道具`);
     const prop=newSceneProp(kind,crypto.randomUUID());this.props=[...(this.props??[]),prop];this.syncPropScene();this.update(true);this.commit();return prop.id;
   }
-  changeProp(id:string,patch:Partial<Pick<SceneProp,'position'|'size'|'yaw'|'visible'>>){
+  duplicateProp(id:string){
+    const source=this.props.find(p=>p.id===id);
+    if(!source||this.props.length>=MAX_PROPS)return;
+    const copy=structuredClone(source);
+    copy.id=crypto.randomUUID();copy.visible=true;
+    const shift=copy.size[0]+.12;
+    copy.position[0]+=copy.position[0]+shift>5?-shift:shift;
+    copy.position[0]=Number(copy.position[0].toFixed(4));
+    this.props=[...this.props,copy];this.syncPropScene();this.update(true);this.commit();
+    return copy.id;
+  }
+  setEnvironment(environment?:SceneEnvironment,commit=true){
+    if(environment&&!validEnvironment(environment))throw new Error('场景灯光或环境设置无效');
+    this.environment=environment?{...environment}:undefined;
+    this.lighting?.apply(this.environment,this.studioTexture??null);
+    this.livePreviews?.invalidate();
+    if(commit)this.commit();
+  }
+  addSceneSet(name:SetName){
+    const set=createSet(name),props=[...this.props,...set.props];
+    if(!validSceneProps(props))return false;
+    this.props=props;this.syncPropScene();
+    this.setEnvironment(set.environment,false);
+    this.update(true);this.commit();return true;
+  }
+  changeProp(id:string,patch:Partial<Pick<SceneProp,'position'|'size'|'yaw'|'visible'|'color'>>){
     if(!this.props?.some(p=>p.id===id))return;
     const next=this.props.map(p=>p.id===id?{...p,...structuredClone(patch)}:p);
     if(!validSceneProps(next))throw new Error('位置范围为 ±5 米，尺寸为 0.02–3 米，旋转为 ±180°');
@@ -310,7 +353,7 @@ export class PoseEngine {
   }
 
   /** References owned by one character, independent of the renderer and shared scene. */
-  captureActorRuntime(){return {rigDefinition:this.activeRig,model:this.model,bones:this.bones,helpers:this.helpers,boneDisplay:this.boneDisplay,handles:this.handles,rest:this.rest,targets:this.targets,poles:this.poles,pins:this.pins,hands:this.hands,ground:this.ground,fullBody:this.fullBody,symmetry:this.symmetry,selected:this.selected,mode:this.mode,warning:this.warning,handDetail:this.handDetail,vertexCount:this.vertexCount,motion:this.motion,motionBefore:this.motionBefore,motionNotify:this.motionNotify,appearance:this.appearance,appearanceGroups:this.appearanceGroups,originalMeshes:this.originalMeshes,profile:this.profile,lastSolveStats:this.lastSolveStats};}
+  captureActorRuntime(){return {rigDefinition:this.activeRig,model:this.model,bones:this.bones,helpers:this.helpers,boneDisplay:this.boneDisplay,handles:this.handles,rest:this.rest,targets:this.targets,poles:this.poles,pins:this.pins,hands:this.hands,ground:this.ground,fullBody:this.fullBody,symmetry:this.symmetry,selected:this.selected,mode:this.mode,warning:this.warning,handDetail:this.handDetail,vertexCount:this.vertexCount,motion:this.motion,motionBefore:this.motionBefore,motionNotify:this.motionNotify,appearance:this.appearance,wardrobe:this.wardrobe,appearanceGroups:this.appearanceGroups,originalMeshes:this.originalMeshes,profile:this.profile,lastSolveStats:this.lastSolveStats};}
   private bindActor(state:ActorRuntime){Object.assign(this,state);}
   private stashActor(){if(this.borrowingActor)return;const slot=this.actors?.get(this.activeActorId);if(slot)slot.state=this.captureActorRuntime();}
   private usingActor<T>(slot:ActorSlot,run:()=>T):T{const previous=this.captureActorRuntime();this.borrowingActor=(this.borrowingActor??0)+1;this.bindActor(slot.state);try{return run();}finally{slot.state=this.captureActorRuntime();this.bindActor(previous);this.borrowingActor--;}}
@@ -319,7 +362,7 @@ export class PoseEngine {
   setInteractionBlocked(value:boolean){this.interactionBlocked=value;if(value){this.interruptPoseDrag();this.fly?.stop();}this.refreshActors();if(this.orbit)this.orbit.enabled=!value&&this.canNavigateCamera()&&!this.transform.dragging;if(this.ready)this.onInfo(this.info());}
   actorList():ActorSummary[]{this.stashActor();return [...(this.actors?.values()??[])].map(a=>{const rotation=new THREE.Euler().setFromQuaternion(a.state.model.quaternion,'YXZ');return {id:a.id,name:a.name,rig:a.state.rigDefinition.id,rigVersion:a.state.rigDefinition.version,visible:a.visible,locked:a.locked,position:asVec(a.state.model.position),rotation:[rotation.x,rotation.y,rotation.z].map(THREE.MathUtils.radToDeg) as Vec3};});}
   sceneSnapshot():SceneDocument{
-    this.stashActor();const doc=this.snapshot();return {format:'momo-pose-forge-scene',version:1,name:this.name,activeActor:this.activeActorId,actors:[...(this.actors?.values()??[])].map(a=>({id:a.id,name:a.name,visible:a.visible,locked:a.locked,pose:actorPose(this.usingActor(a,()=>this.snapshot()))})),views:doc.views,camera:doc.camera,referenceImage:doc.referenceImage,props:doc.props};
+    this.stashActor();const doc=this.snapshot();return {format:'momo-pose-forge-scene',version:1,name:this.name,activeActor:this.activeActorId,actors:[...(this.actors?.values()??[])].map(a=>({id:a.id,name:a.name,visible:a.visible,locked:a.locked,pose:actorPose(this.usingActor(a,()=>this.snapshot()))})),views:doc.views,camera:doc.camera,referenceImage:doc.referenceImage,props:doc.props,...(this.environment?{environment:{...this.environment}}:{})};
   }
   actorMotions(){this.stashActor();return [...(this.actors?.values()??[])].map(a=>({actorId:a.id,name:a.name,rig:a.state.rigDefinition,clips:a.state.motion?.importedClips()??[],state:a.state.motion?.state()}));}
   snapshotModelExport(options:ModelExportOptions){
@@ -338,7 +381,13 @@ export class PoseEngine {
       // Library illustrations use the rig's own placement, independent of the
       // selected actor's imported roll/pitch, shared props and framing lock.
       this.restorePose(relocatePose(before,this.rest.root));this.props=[];this.syncPropScene();this.cameraState.framing.locked=false;
-      for(const preset of this.activeRig.presets){this.applyPreset(preset,false);result[preset.id]=this.renderImage({...DEFAULT_VIEWS[1],azimuth:22},112,136,'surface').toDataURL('image/webp',.85);}return result;
+      this.cameraState.output={width:512,height:512};
+      for(const preset of this.activeRig.presets){
+        this.applyPreset(preset,false);
+        const slot={...DEFAULT_VIEWS[1],azimuth:this.activeRig.ik&&this.activeRig.ik.contactType!=='hands-feet'?55:22};
+        result[preset.id]=this.renderImage(slot,152,152,'surface',true).toDataURL('image/webp',.85);
+      }
+      return result;
     }
     finally{this.apply(before,false,false,false,true,false);this.name=before.name;this.center.copy(center);this.span=span;this.cameraState=camera;this.actors=actors;visibility.forEach(v=>{v.object.visible=v.visible;});this.onInfo=info;this.onCommit=commit;this.syncGizmo();this.refreshActors(true);}
   }
@@ -354,7 +403,7 @@ export class PoseEngine {
     for(const slot of this.actors.values()){
       const s=slot.state;for(const group of [s.model,s.helpers,s.boneDisplay])if(group.parent!==this.scene)this.scene.add(group);
       s.model.userData.actorId=slot.id;s.model.visible=slot.visible&&this.display!=='skeleton';
-      s.helpers.visible=slot.id===this.activeActorId&&slot.visible&&!slot.locked&&!s.motion?.active&&!this.actorTransform;
+      s.helpers.visible=!this.cleanView&&slot.id===this.activeActorId&&slot.visible&&!slot.locked&&!s.motion?.active&&!this.actorTransform;
       if(slot.id===this.activeActorId)this.usingActor(slot,()=>this.syncHandles());
       s.boneDisplay.visible=slot.visible&&this.display==='skeleton';if(rebuildSkeleton&&s.boneDisplay.visible)this.usingActor(slot,()=>this.updateSkeletonDisplay());
     }
@@ -364,9 +413,39 @@ export class PoseEngine {
   setActorTransform(value:boolean){this.prepareSwitch();this.actorTransform=value;this.transform.showX=this.transform.showZ=!value||this.mode!=='rotate';this.transform.showY=true;this.syncGizmo();this.refreshActors();this.onInfo(this.info());}
   changeActor(id:string,patch:Partial<Pick<SceneActor,'name'|'visible'|'locked'>>){const slot=this.actors?.get(id);if(!slot)return;if(patch.name!==undefined&&(!patch.name.trim()||patch.name.trim().length>80))throw new Error('角色名称须为 1–80 个字符');this.prepareSwitch();Object.assign(slot,patch,patch.name!==undefined?{name:patch.name.trim()}:{});this.refreshActors();this.update(true);this.commit();}
   moveActor(position:Vec3,yaw:number,commit=true){if(!this.actorEditable||!position.every(n=>Number.isFinite(n)&&Math.abs(n)<=10)||!Number.isFinite(yaw))return;this.prepareSwitch();const pose=relocatePose(this.snapshot(),{position,quaternion:new Q().setFromAxisAngle(new V(0,1,0),THREE.MathUtils.degToRad(yaw)).toArray()});this.restorePose(pose);this.syncGizmo();this.update(true);if(commit)this.commit();}
+  /** Only the isolated playback renderer may apply interpolated transforms.
+   * No IK targets, editor history or actor resources are replaced by in-between samples. */
+  showTimelineSample(sample:import('./timeline').TimelineSample){
+    if(!this.offline||!this.actors)throw new Error('Timeline samples require a playback renderer');
+    for(const [id,slot] of this.actors){
+      const pose=sample.poses.get(id),{model,bones,rigDefinition:rig}=slot.state;
+      if(!pose||pose.rig!==rig.id||(pose.rigVersion??1)!==rig.version)throw new Error('关键帧与角色骨架不匹配');
+      model.position.fromArray(pose.root.position);
+      model.quaternion.fromArray(pose.root.quaternion).normalize();
+      for(const [name,bone] of Object.entries(bones)){
+        const joint=pose.joints[name];
+        if(!joint)throw new Error('关键帧缺少关节');
+        if(name===rig.root)bone.position.fromArray(joint.position);
+        bone.quaternion.fromArray(joint.quaternion).normalize();
+      }
+      model.updateMatrixWorld(true);
+    }
+    if(sample.camera){
+      this.cameraState=structuredClone(sample.camera);
+      this.view=sample.camera.view;
+      this.camera=restoreCamera(sample.camera.active,sample.camera.output.width/sample.camera.output.height);
+      this.orbit.object=this.camera;
+      this.orbit.target.fromArray(sample.camera.active.target);
+      this.transform.camera=this.camera;
+    }
+  }
+  captureRigDrafts():RigDrafts{
+    return new Map(Array.from(this.actors??[],([id,slot])=>[id,new Map(slot.drafts)]));
+  }
   private activateScene(doc:SceneDocument,slots:Map<string,ActorSlot>){
     for(const slot of this.actors?.values()??[])for(const group of [slot.state.model,slot.state.helpers,slot.state.boneDisplay])group.removeFromParent();
     this.actors=slots;this.activeActorId=doc.activeActor;this.name=doc.name;this.views=normalizeViewNames(doc.views);this.cameraState=structuredClone(doc.camera??defaultCameraSettings());this.referenceImage=structuredClone(doc.referenceImage);this.props=structuredClone(doc.props??[]);this.syncPropScene();
+    this.setEnvironment(doc.environment,false);
     // Validated project snapshots are exact state, not a new IK solve. Re-projecting
     // limits here would slowly alter untouched actors during selection and undo.
     for(const actor of doc.actors){const slot=slots.get(actor.id)!;this.usingActor(slot,()=>this.apply(poseWithScene(actor.pose,doc),false,false,false,true,false));}
@@ -383,12 +462,20 @@ export class PoseEngine {
         const local=this.controller(state),abort=()=>{local.disposed=true;};controller.signal.addEventListener('abort',abort,{once:true});
         try{actor.pose=actorPose(parseDocument(JSON.stringify(poseWithScene(actor.pose,doc)),state.rest,rig));if(actor.pose.appearance){const ref=actor.pose.appearance;try{await local.prepareAppearance(ref,options.appearanceBytes?.(ref));}catch(error){if(!options.recoverAppearance?.(actor.id,ref,error as Error))throw error;actor.pose.appearance=undefined;}}await options.prepareActor?.(local,actor.id);check();}
         finally{controller.signal.removeEventListener('abort',abort);}
-        next.set(actor.id,{id:actor.id,name:actor.name,visible:actor.visible,locked:actor.locked,state:local.captureActorRuntime(),drafts:new Map(old?.drafts??[])});
+        const drafts=options.rigDrafts?options.rigDrafts.get(actor.id):old?.drafts;
+        next.set(actor.id,{id:actor.id,name:actor.name,visible:actor.visible,locked:actor.locked,state:local.captureActorRuntime(),drafts:new Map(drafts)});
       }
       check();
       // Render the candidate synchronously, then restore the live scene before waiting on storage.
       const onInfo=this.onInfo,onCommit=this.onCommit;this.onInfo=()=>{};this.onCommit=()=>{};
-      try{this.activateScene(doc,next);if(this.renderer)this.getThumbnails();}finally{this.activateScene(previous,previousSlots);this.onInfo=onInfo;this.onCommit=onCommit;}
+      try{
+        this.activateScene(doc,next);
+        // Switching a shot still validates its rigs and drawing, without encoding five unused PNGs.
+        if(this.renderer){
+          if(options.fromSession)this.renderCurrent(32,32,'surface');
+          else this.getThumbnails();
+        }
+      }finally{this.activateScene(previous,previousSlots);this.onInfo=onInfo;this.onCommit=onCommit;}
       await options.beforeCommit?.(controller.signal);check();
       this.sceneLoad=undefined;this.activateScene(doc,next);for(const old of previousSlots.values())if(![...next.values()].some(a=>a.state.model===old.state.model))this.disposeActorRuntime(old.state);
       this.update(true);this.onCommit(this.snapshot(),history);
@@ -404,7 +491,7 @@ export class PoseEngine {
     this.prepareSwitch();const doc=this.sceneSnapshot(),actor=doc.actors.find(a=>a.id===slot.id)!;slot.drafts.set(actor.pose.rig,actor.pose);const state=await this.loadActorRuntime(rig);
     if(this.disposed||epoch!==this.sceneEpoch){this.disposeActorRuntime(state);throw new DOMException('场景加载已取消','AbortError');}
     actor.pose=relocatePose(slot.drafts.get(rig.id)??this.controller(state).snapshot(),actor.pose.root);
-    Object.assign(doc,{name:this.name,views:structuredClone(this.views),camera:this.getCameraSettings(),referenceImage:structuredClone(this.referenceImage),props:structuredClone(this.props)});
+    Object.assign(doc,{name:this.name,views:structuredClone(this.views),camera:this.getCameraSettings(),referenceImage:structuredClone(this.referenceImage),props:structuredClone(this.props),environment:structuredClone(this.environment)});
     await this.restoreScene(doc,{},true,new Map([[actor.id,state]]),epoch);
   }
 
@@ -635,7 +722,7 @@ export class PoseEngine {
   }
   private syncTransformAvailability(){
     if(!this.transform)return;
-    const allowed=this.actorEditable&&!this.interactionBlocked&&!this.motion?.active&&(this.actorTransform||(this.mode==='translate'?this.canTranslate():[0,1,2].some(axis=>this.canRotateAxis(axis))));
+    const allowed=!this.cleanView&&this.actorEditable&&!this.interactionBlocked&&!this.motion?.active&&(this.actorTransform||(this.mode==='translate'?this.canTranslate():[0,1,2].some(axis=>this.canRotateAxis(axis))));
     this.transform.enabled=allowed;if(allowed)this.transform.attach(this.gizmo);else this.transform.detach?.();
   }
   footContactInfo():NonNullable<EngineInfo['footContacts']>{
@@ -766,7 +853,7 @@ export class PoseEngine {
   }
 
   private pointerDown = (event: PointerEvent) => {
-    if (!this.ready || this.sceneLoad || this.interactionBlocked || this.motion?.active || event.button!==0 || this.transform.axis) return;
+    if (!this.ready || this.cleanView || this.sceneLoad || this.interactionBlocked || this.motion?.active || event.button!==0 || this.transform.axis) return;
     const rect=this.renderer.domElement.getBoundingClientRect();
     this.pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
     this.raycaster.setFromCamera(this.pointer,this.camera);
@@ -835,6 +922,32 @@ export class PoseEngine {
   }
   setDisplay(mode:'surface'|'skeleton'|'lineart'){this.display=mode;this.model.visible=mode!=='skeleton';this.boneDisplay.visible=mode==='skeleton';this.refreshActors(true);this.update(false);}
   setGrid(value:boolean){this.grid.visible=value;}
+  setCleanView(value:boolean){
+    if(value)this.interruptPoseDrag();
+    this.cleanView=value;
+    this.refreshActors();
+    if(this.orbit)this.orbit.enabled=!this.interactionBlocked&&this.canNavigateCamera()&&!this.transform.dragging;
+  }
+  /** Studio paper affects the working view only, never export passes or saved lighting. */
+  setStudioPaper(tone:'slate'|'sand'|'dark'){
+    this.studioTexture?.dispose();
+    this.studioTexture=undefined;
+    if(tone!=='dark'){
+      const canvas=document.createElement('canvas');
+      canvas.width=2;canvas.height=512;
+      const ctx=canvas.getContext('2d')!,gradient=ctx.createLinearGradient(0,0,0,512);
+      const swatches=tone==='sand'?['#a19385','#cec0ae','#b2a493']:['#788997','#a8b6be','#8494a0'];
+      swatches.forEach((color,index)=>gradient.addColorStop(index/2,color));
+      ctx.fillStyle=gradient;ctx.fillRect(0,0,2,512);
+      this.studioTexture=new THREE.CanvasTexture(canvas);
+      this.studioTexture.colorSpace=THREE.SRGBColorSpace;
+    }
+    this.lighting?.apply(this.environment,this.studioTexture??null);
+    this.grid.material.transparent=true;
+    this.grid.material.opacity=tone==='dark'?1:.15;
+    this.grid.material.depthWrite=false;
+    this.grid.material.needsUpdate=true;
+  }
   setGround(value:boolean){if(!this.activeRig.capabilities.floor)return;this.ground=value;this.commit();}
   setFullBody(value:boolean){if(!this.activeRig.capabilities.fullBodyIK)return;this.fullBody=value;this.update(false);this.commit();}
   setFeetPin(enabled:boolean){
@@ -926,12 +1039,25 @@ export class PoseEngine {
   copyHand(source:Side){const target=source==='Left'?'Right':'Left';this.applyHandGesture(target,this.captureHand(source),this.hands[source]);}
   resetSelected(){const rest=this.rest.joints[this.selected];if(!rest||this.refusePinnedEdit('reset'))return;const paired=this.pairedEdit(this.selected,()=>{this.bones[this.selected].quaternion.fromArray(rest.quaternion);});if(paired!==null){if(paired){this.syncGizmo();this.commit();}return;}const baseline=this.snapshot();this.bones[this.selected].quaternion.fromArray(rest.quaternion);this.bones[this.selected].position.fromArray(rest.position);this.markCustomHand(this.selected);this.bones[this.selected].updateWorldMatrix(false,true);this.solvePins();this.keepPinnedPose(baseline);this.syncTargets();this.update(true);this.syncGizmo();this.commit();}
 
-  applyPreset(preset:Preset,commit=true,scope:PresetScope='all'){
+  applyPreset(preset:Preset,commit=true,scope:PresetScope='all',keepName=false){
     if(!this.actorEditable)throw new Error('请先显示并解锁角色');
     if(!this.activeRig.presets.some(p=>p.id===preset.id))throw new Error('此预设不适用于当前骨架');
     if(!this.humanoid){
-      const before=this.snapshot();this.apply({...relocatePose(this.rest,before.root),appearance:before.appearance,name:before.name,selection:before.selection,views:before.views,camera:before.camera,props:before.props,referenceImage:before.referenceImage},true,false,false,false);
-      if(this.activeRig.figureHeight){this.poles=applyFigurePreset(this.articulatedState(),preset);this.applyHandShape('Left',preset.handShape??'张手');this.applyHandShape('Right',preset.handShape??'张手');this.name=commit?preset.name:before.name;this.syncTargets();this.update(true);this.syncGizmo();}
+      const before=this.snapshot(),pose=relocatePose(this.rest,before.root);
+      if(preset.fkDegrees){
+        for(const name of this.activeRig.editableJoints){
+          const angles=preset.fkDegrees[name];
+          if(angles)pose.joints[name].quaternion=fkRotation(angles,this.restRotation(name),this.rigJoint(name)).toArray();
+        }
+        // Keep the full chain of each planted contact. Thumbnails always use the unpinned bind pose.
+        if(commit)for(const end of this.activeRig.contacts)if(before.pins[end]){
+          pose.pins[end]=before.pins[end];
+          for(let part:THREE.Object3D|null=this.bones[end];part;part=part.parent)if(before.joints[part.name])pose.joints[part.name]=before.joints[part.name];
+        }
+      }
+      this.apply({...pose,appearance:before.appearance,wardrobe:before.wardrobe,name:before.name,selection:before.selection,views:before.views,camera:before.camera,props:before.props,referenceImage:before.referenceImage},true,false,false,false);
+      if(preset.fkDegrees)this.syncTargets();
+      if(this.activeRig.figureHeight){this.poles=applyFigurePreset(this.articulatedState(),preset);this.applyHandShape('Left',preset.handShape??'张手');this.applyHandShape('Right',preset.handShape??'张手');this.name=commit&&!keepName?preset.name:before.name;this.syncTargets();this.update(true);this.syncGizmo();}
       if(commit)this.commit();return;
     }
     // Refuse conflicting contacts before changing anything. Untouched pins stay fixed.
@@ -939,7 +1065,7 @@ export class PoseEngine {
       throw new Error(scope==='lower'?'下半身包含骨盆，会带动全身；请先解除固定的手脚':'请先解除手部固定，再套用上半身姿势');
     const placement=this.snapshot().root,before=scope==='all'?null:this.snapshot();
     const views=this.views,name=this.name,fullBody=this.fullBody,props=this.props??[],appearance=this.appearance;
-    this.apply({...this.rest,appearance},false,false);this.props=props;this.syncPropScene();this.views=views;this.fullBody=fullBody;this.name=commit?preset.name:name;
+    this.apply({...this.rest,appearance,wardrobe:this.wardrobe},false,false);this.props=props;this.syncPropScene();this.views=views;this.fullBody=fullBody;this.name=commit&&!keepName?preset.name:name;
     this.pins={};this.ground=preset.ground??true;this.warning='';
     this.bones.Hips.position.y-=preset.drop??0;
     this.bones.Spine.quaternion.setFromEuler(new THREE.Euler(preset.lean??0,preset.twist??0,0));
@@ -1050,8 +1176,23 @@ export class PoseEngine {
   renameMotion(id:string,name:string){this.stashActor();if(this.actors)for(const a of this.actors.values())a.state.motion?.rename(id,name);else this.motion?.rename(id,name);this.onInfo(this.info());}
   removeMotion(id:string){if(this.motion?.state().clip===id)this.cancelMotion();this.stashActor();if(this.actors)for(const a of this.actors.values())a.state.motion?.remove(id);else this.motion?.remove(id);this.onInfo(this.info());}
   restoreMotionAsset(asset:MotionAsset){this.stashActor();if(!this.actors){this.installImportedMotions(unpackMotionAsset(asset,this.activeRig,this.rest));return;}const prepared=[...this.actors.values()].filter(a=>a.state.rigDefinition.id===asset.rig&&a.state.rigDefinition.version===asset.rigVersion).map(a=>({a,clips:unpackMotionAsset(asset,a.state.rigDefinition,a.state.rest)}));for(const {a,clips}of prepared){a.state.motion??=new MotionPreview(a.state.model,[]);a.state.motion.append(clips);}this.bindActor(this.actors.get(this.activeActorId)!.state);this.onInfo(this.info());}
-  setAppearance(ref?:AppearanceRef,commit=true){
+  setWardrobe(style?:Wardrobe,commit=true){
+    if(!this.actorEditable||this.interactionBlocked||this.motion?.active)return;
+    this.setAppearance(this.appearance,commit,style);
+    if(!commit)this.update(false);
+  }
+  setAppearance(ref?:AppearanceRef,commit=true,style?:Wardrobe,actorName?:string){
     if(ref&&(!validAppearance(ref,this.activeRig)||!this.appearanceGroups?.has(ref.id)))throw new Error('请先载入兼容的角色外观');
+    if(style!==undefined&&!validWardrobe(style,this.activeRig,ref))throw new Error('角色工坊设置无效或与当前骨架不兼容');
+    if(actorName!==undefined&&(!actorName.trim()||actorName.length>80))throw new Error('角色名称须为 1–80 个字符');
+    if(commit&&!this.actorEditable)throw new Error('请先显示并解锁角色');
+    const wardrobe=style?compactWardrobe(style):undefined;
+    const meshes:THREE.Mesh[]=ref?[]:this.originalMeshes??[];
+    if(ref)this.appearanceGroups.get(ref.id)!.traverse(o=>{if(o instanceof THREE.Mesh)meshes.push(o);});
+    if(dressCharacter(this.model,meshes,this.activeRig,wardrobe))this.construction?.forget(this.model);
+    this.wardrobe=wardrobe;
+    const slot=this.actors?.get(this.activeActorId);
+    if(actorName&&slot)slot.name=actorName.trim();
     if(ref?.id!==this.appearance?.id)this.construction?.forget(this.model);
     for(const mesh of this.originalMeshes??[])mesh.visible=!ref;
     for(const[id,group]of this.appearanceGroups??[])group.visible=id===ref?.id;
@@ -1059,7 +1200,10 @@ export class PoseEngine {
     this.vertexCount=0;
     if(ref)this.appearanceGroups.get(ref.id)!.traverse(o=>{if(o instanceof THREE.SkinnedMesh)this.vertexCount+=o.geometry.attributes.position.count;});
     else for(const mesh of this.originalMeshes??[])if(mesh instanceof THREE.SkinnedMesh)this.vertexCount+=mesh.geometry.attributes.position.count;
-    if(commit){if(this.motionBefore)this.motionBefore.appearance=this.appearance;this.update(true);if(this.motion?.active)this.onCommit(this.snapshot());else this.commit();}
+    if(commit){
+      if(this.motionBefore){this.motionBefore.appearance=this.appearance;this.motionBefore.wardrobe=this.wardrobe;}
+      this.update(true);if(this.motion?.active)this.onCommit(this.snapshot());else this.commit();
+    }
   }
   async prepareMotionImport(file:Pick<File,'name'|'size'|'arrayBuffer'>,signal?:AbortSignal){
     if(!this.activeRig.motionImport)throw new Error('当前骨架尚未适配外部动画；请切换到人体骨架');
@@ -1101,7 +1245,7 @@ export class PoseEngine {
     if(before)this.apply(before,true,false,false,false,false);
     this.syncTransformAvailability();
   }
-  captureMotion(){
+  captureMotion(keepName=false){
     if(!this.motion?.active||!this.motionBefore)return 0;
     const joints:PoseDocument['joints']={};for(const[name,b]of Object.entries(this.bones))joints[name]={position:b.position.toArray(),quaternion:b.quaternion.toArray()};
     const state=this.motion.state(),name=state.clips.find(c=>c.id===state.clip)!.name;
@@ -1118,18 +1262,19 @@ export class PoseEngine {
       if(lift>1e-5){const root=this.bones[this.activeRig.root],position=this.world(this.activeRig.root).add(new V(0,lift,0));root.position.copy(root.parent?root.parent.worldToLocal(position):position);}
     }
     this.pins={};this.warning=[adjusted?`${adjusted} 个关节已调整至编辑限位，原有固定点已解除`:'',lift>1e-5?'已抬高根部以满足当前地面约束':''].filter(Boolean).join('；');
-    this.name=`${name} · ${state.time.toFixed(3)}s`;this.syncTargets();this.syncPosePoles();this.syncGizmo();this.update(true);this.commit();return adjusted;
+    if(!keepName)this.name=`${name} · ${state.time.toFixed(3)}s`;
+    this.syncTargets();this.syncPosePoles();this.syncGizmo();this.update(true);this.commit();return adjusted;
   }
 
   snapshot():PoseDocument{
     const joints:PoseDocument['joints']={};for(const[name,b]of Object.entries(this.bones))joints[name]={position:b.position.toArray(),quaternion:b.quaternion.toArray()};
     const baseline=this.motion?.active?this.motionBefore:undefined;
-    return structuredClone({format:'momo-pose-forge',version:1,rig:this.activeRig.id,rigVersion:this.activeRig.version,...(this.activeRig.calibration?{rigCalibrationVersion:this.activeRig.calibration.version}:{}),...(this.activeRig.ik?{ikVersion:this.activeRig.ik.version}:{}),selection:this.selected,name:baseline?.name??this.name,root:baseline?.root??{position:this.model.position.toArray(),quaternion:this.model.quaternion.toArray()},joints:baseline?.joints??joints,targets:baseline?.targets??this.targets,poles:baseline?.poles??this.poles,pins:baseline?.pins??this.pins,hands:baseline?.hands??this.hands,views:this.views,ground:this.ground,fullBody:this.fullBody,symmetry:{...(this.symmetry??defaultSymmetry())},...(this.appearance?{appearance:this.appearance}:{}),...(this.camera?{camera:this.getCameraSettings()}: {}),...(this.referenceImage?{referenceImage:this.referenceImage}: {}),...(this.props?.length?{props:this.props}: {})}) as PoseDocument;
+    return structuredClone({format:'momo-pose-forge',version:1,rig:this.activeRig.id,rigVersion:this.activeRig.version,...(this.activeRig.calibration?{rigCalibrationVersion:this.activeRig.calibration.version}:{}),...(this.activeRig.ik?{ikVersion:this.activeRig.ik.version}:{}),selection:this.selected,name:baseline?.name??this.name,root:baseline?.root??{position:this.model.position.toArray(),quaternion:this.model.quaternion.toArray()},joints:baseline?.joints??joints,targets:baseline?.targets??this.targets,poles:baseline?.poles??this.poles,pins:baseline?.pins??this.pins,hands:baseline?.hands??this.hands,views:this.views,ground:this.ground,fullBody:this.fullBody,symmetry:{...(this.symmetry??defaultSymmetry())},...(this.appearance?{appearance:this.appearance}:{}),...(this.wardrobe?{wardrobe:this.wardrobe}:{}),...(this.camera?{camera:this.getCameraSettings()}: {}),...(this.referenceImage?{referenceImage:this.referenceImage}: {}),...(this.props?.length?{props:this.props}: {})}) as PoseDocument;
   }
   apply(doc:PoseDocument,update=true,restoreView=true,restoreReference=restoreView,restoreSymmetry=restoreView,constrain=true){
     if(doc.rig!==this.activeRig.id||(doc.rigVersion??1)!==this.activeRig.version)throw new Error('工程与当前骨架不兼容');
     if(doc.appearance&&(!validAppearance(doc.appearance,this.activeRig)||!this.appearanceGroups?.has(doc.appearance.id)))throw new Error('工程使用的角色外观尚未载入');
-    this.cancelMotion();this.setAppearance(doc.appearance,false);
+    this.cancelMotion();this.setAppearance(doc.appearance,false,doc.wardrobe);
     this.suppress=true;this.fly?.stop();this.warning='';this.name=doc.name;this.ground=doc.ground;
     if(restoreView){this.views=normalizeViewNames(doc.views);this.cameraState=structuredClone(doc.camera??defaultCameraSettings());}
     if(restoreReference)this.referenceImage=doc.referenceImage?structuredClone(doc.referenceImage):undefined;
@@ -1152,7 +1297,7 @@ export class PoseEngine {
   info():EngineInfo{
     const bone=this.bones[this.selected];const e=bone?new THREE.Euler().setFromQuaternion(bone.quaternion,'XYZ'):new THREE.Euler();
     const rotation=this.humanoid?[e.x,e.y,e.z].map(THREE.MathUtils.radToDeg) as Vec3:fkAngles(bone?.quaternion??new Q(),this.restRotation(),this.rigJoint());
-    return {controlKind:this.controlPointKind(),...(this.ready&&this.activeRig.soles?{footContacts:this.footContactInfo()}:{}),...(this.actors?{actors:this.actorList(),activeActor:this.activeActorId,actorTransform:this.actorTransform,actorEditable:this.actorEditable}:{}),motion:this.motion?.state(),appearance:this.appearance,ready:this.ready,view:this.view,navigating:this.fly?.active??false,selected:this.selected,position:bone?asVec(this.world(this.selected)):[0,0,0],rotation,pinned:!!this.pins[this.selected as Effector],orientationPinned:!!this.pins[this.selected as Effector]?.orientation,ground:this.ground,fullBody:this.fullBody??true,fixedFeet:Number(!!this.pins.LeftFoot)+Number(!!this.pins.RightFoot),fixedContacts:(this.activeRig.supportContacts??this.activeRig.contacts).filter(end=>this.pins[end]).length,warning:this.warning,symmetry:{...(this.symmetry??defaultSymmetry())},hands:{...this.hands},handDetail:this.handDetail??null,fingers:{Left:this.readHand('Left'),Right:this.readHand('Right')},forearmTwist:{Left:this.readForearm('Left'),Right:this.readForearm('Right')},toes:{Left:this.bones.LeftToeBase?THREE.MathUtils.radToDeg(twistAngle(this.bones.LeftToeBase.quaternion,new V(1,0,0))):0,Right:this.bones.RightToeBase?THREE.MathUtils.radToDeg(twistAngle(this.bones.RightToeBase.quaternion,new V(1,0,0))):0},boneCount:Object.keys(this.bones).length,vertexCount:this.vertexCount,referenceImage:this.referenceImage,props:structuredClone(this.props??[]),...(this.camera?{camera:this.getCameraSettings(),framingWarning:this.framingWarning()}: {})};
+    return {controlKind:this.controlPointKind(),...(this.ready&&this.activeRig.soles?{footContacts:this.footContactInfo()}:{}),...(this.actors?{actors:this.actorList(),activeActor:this.activeActorId,actorTransform:this.actorTransform,actorEditable:this.actorEditable}:{}),motion:this.motion?.state(),appearance:this.appearance,wardrobe:this.wardrobe,ready:this.ready,view:this.view,navigating:this.fly?.active??false,selected:this.selected,position:bone?asVec(this.world(this.selected)):[0,0,0],rotation,pinned:!!this.pins[this.selected as Effector],orientationPinned:!!this.pins[this.selected as Effector]?.orientation,ground:this.ground,fullBody:this.fullBody??true,fixedFeet:Number(!!this.pins.LeftFoot)+Number(!!this.pins.RightFoot),fixedContacts:(this.activeRig.supportContacts??this.activeRig.contacts).filter(end=>this.pins[end]).length,warning:this.warning,symmetry:{...(this.symmetry??defaultSymmetry())},hands:{...this.hands},handDetail:this.handDetail??null,fingers:{Left:this.readHand('Left'),Right:this.readHand('Right')},forearmTwist:{Left:this.readForearm('Left'),Right:this.readForearm('Right')},toes:{Left:this.bones.LeftToeBase?THREE.MathUtils.radToDeg(twistAngle(this.bones.LeftToeBase.quaternion,new V(1,0,0))):0,Right:this.bones.RightToeBase?THREE.MathUtils.radToDeg(twistAngle(this.bones.RightToeBase.quaternion,new V(1,0,0))):0},boneCount:Object.keys(this.bones).length,vertexCount:this.vertexCount,referenceImage:this.referenceImage,props:structuredClone(this.props??[]),...(this.camera?{camera:this.getCameraSettings(),framingWarning:this.framingWarning()}: {})};
   }
 
   /** Helpers are separate scene objects, so restoring bones alone leaves stale hit targets. */
@@ -1357,8 +1502,9 @@ export class PoseEngine {
     const debug=this.renderer.debug,previousShaderError=debug?.onShaderError;
     try{
       if(debug)debug.onShaderError=(gl,program,vertex,fragment)=>{previousShaderError?.(gl,program,vertex,fragment);throw new Error('控制图着色器编译失败，请检查浏览器 WebGL 支持');};
-      this.scene.background=data?new THREE.Color(0):transparent?null:new THREE.Color('#e7e8e5');this.scene.overrideMaterial=material;if(data)this.renderer.toneMapping=THREE.NoToneMapping;
-      this.helpers.visible=false;this.transform.getHelper().visible=false;this.grid.visible=false;this.boneDisplay.visible=false;this.model.visible=true;this.groundMesh.visible=false;
+      const scenery=kind==='surface'&&!transparent&&!!this.environment;
+      this.scene.background=data?new THREE.Color(0):transparent?null:scenery?prev.background:new THREE.Color('#e7e8e5');this.scene.overrideMaterial=material;if(data)this.renderer.toneMapping=THREE.NoToneMapping;
+      this.helpers.visible=false;this.transform.getHelper().visible=false;this.grid.visible=false;this.boneDisplay.visible=false;this.model.visible=true;this.groundMesh.visible=scenery&&prev.ground;
       for(const a of this.actors?.values()??[]){a.state.model.visible=a.visible;a.state.helpers.visible=false;a.state.boneDisplay.visible=false;}
       this.renderer.setClearAlpha(data?1:transparent?0:1);this.renderer.setRenderTarget(target);if(kind==='lineart'||kind==='guides')this.renderLineArt(camera,target,width,height,transparent,kind==='guides');else this.renderer.render(this.scene,camera);
       const buffer=new Uint8Array(width*height*4);this.renderer.readRenderTargetPixels(target,0,0,width,height,buffer);
@@ -1410,12 +1556,14 @@ export class PoseEngine {
     const renderer=this.renderer,buffer=renderer.getDrawingBufferSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();
     if(buffer.x<1||buffer.y<1)return;
     const hidden=new Set<THREE.Object3D>([this.helpers,this.boneDisplay,this.grid,this.groundMesh,this.transform.getHelper()]);
+    if(this.environment)hidden.delete(this.groundMesh);
     for(const actor of this.actors?.values()??[]){hidden.add(actor.state.helpers);hidden.add(actor.state.boneDisplay);}
     const visibility=[...hidden].map(object=>({object,visible:object.visible}));
     const models=[...(this.actors?.values()??[])].map(actor=>({object:actor.state.model,visible:actor.state.model.visible,show:actor.visible}));
     const previous={background:this.scene.background,override:this.scene.overrideMaterial,model:this.model.visible,target:renderer.getRenderTarget(),viewport:renderer.getViewport(new THREE.Vector4()),scissor:renderer.getScissor(new THREE.Vector4()),scissorTest:renderer.getScissorTest(),alpha:renderer.getClearAlpha(),autoClear:renderer.autoClear,shadows:renderer.shadowMap.autoUpdate};
     try{
-      this.scene.background=new THREE.Color('#e7e8e5');this.scene.overrideMaterial=null;this.model.visible=true;
+      if(!this.environment)this.scene.background=new THREE.Color('#e7e8e5');
+      this.scene.overrideMaterial=null;this.model.visible=true;
       visibility.forEach(({object})=>{object.visible=false;});models.forEach(({object,show})=>{object.visible=show;});
       renderer.setRenderTarget(null);renderer.setScissorTest(true);renderer.setClearAlpha(1);renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;
       for(const target of targets){
@@ -1435,5 +1583,5 @@ export class PoseEngine {
   // Damping is disabled; OrbitControls updates on its own pan/zoom events.
   // Updating it on idle frames would nudge exact top/bottom cameras off-axis.
   private animate=(now=performance.now())=>{if(this.disposed)return;this.frame=requestAnimationFrame(this.animate);const seconds=this.lastFrame?(now-this.lastFrame)/1000:0;this.lastFrame=now;this.fly.update(seconds);if(this.motion?.tick(seconds)){this.livePreviews?.invalidate();if(now-this.motionNotify>100){this.motionNotify=now;this.update(false);}}this.renderViewPreviews(now);if(this.display==='lineart')this.renderLineArtViewport();else this.renderer.render(this.scene,this.camera);};
-  dispose(){if(this.disposed)return;this.disposed=true;this.sceneLoad?.abort();for(const a of this.actors?.values()??[])a.state.motion?.dispose();this.actors?.clear();cancelAnimationFrame(this.frame);this.motion?.dispose();this.livePreviews?.dispose();this.resizeObserver.disconnect();this.fly.dispose();this.renderer.domElement.removeEventListener('pointerdown',this.pointerDown);this.renderer.domElement.removeEventListener('pointercancel',this.interruptPoseDrag);this.renderer.domElement.removeEventListener('lostpointercapture',this.poseCaptureLost);window.removeEventListener('blur',this.interruptPoseDrag);this.renderer.domElement.ownerDocument.removeEventListener('visibilitychange',this.poseVisibility);this.orbit.dispose();this.transform.dispose();disposeObject(this.scene);this.lineArt?.dispose();this.construction?.dispose();this.renderer.dispose();this.renderer.forceContextLoss();this.renderer.domElement.remove();}
+  dispose(){if(this.disposed)return;this.disposed=true;this.sceneLoad?.abort();for(const a of this.actors?.values()??[])a.state.motion?.dispose();this.actors?.clear();cancelAnimationFrame(this.frame);this.motion?.dispose();this.livePreviews?.dispose();this.studioTexture?.dispose();this.lighting?.dispose();this.resizeObserver.disconnect();this.fly.dispose();this.renderer.domElement.removeEventListener('pointerdown',this.pointerDown);this.renderer.domElement.removeEventListener('pointercancel',this.interruptPoseDrag);this.renderer.domElement.removeEventListener('lostpointercapture',this.poseCaptureLost);window.removeEventListener('blur',this.interruptPoseDrag);this.renderer.domElement.ownerDocument.removeEventListener('visibilitychange',this.poseVisibility);this.orbit.dispose();this.transform.dispose();disposeObject(this.scene);this.lineArt?.dispose();this.construction?.dispose();this.renderer.dispose();this.renderer.forceContextLoss();this.renderer.domElement.remove();}
 }

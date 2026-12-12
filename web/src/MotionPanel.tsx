@@ -4,7 +4,7 @@ import type {PoseEngine} from './PoseEngine';
 import type {EngineInfo} from './types';
 import {t} from './workbenchState';
 import {motionLibrary,packMotionAsset} from './motionLibrary';
-export function MotionPanel({engine,info,onCapture,onBusy,onNotify}:{engine:PoseEngine|null;info:EngineInfo;onCapture:()=>void;onBusy:(busy:boolean)=>void;onNotify:(message:string)=>void}){
+export function MotionPanel({engine,info,onCapture,onBusy,onNotify,keepName}:{keepName?:boolean;engine:PoseEngine|null;info:EngineInfo;onCapture:()=>void;onBusy:(busy:boolean)=>void;onNotify:(message:string)=>void}){
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const file=useRef<HTMLInputElement>(null),abort=useRef<AbortController|null>(null),alive=useRef(true);
   useEffect(()=>{alive.current=true;setBusy(false);setError('');return()=>{alive.current=false;abort.current?.abort();onBusy(false);};},[engine,onBusy]);
@@ -35,7 +35,7 @@ export function MotionPanel({engine,info,onCapture,onBusy,onNotify}:{engine:Pose
     <input className="motion-seek" type="range" min={0} max={clip.frames-1} step={1} value={motion?.clip===clip.id?motion.frame:0} disabled={busy||!motion?.active} aria-label={t('pose.motionFrame')} onInput={e=>engine?.seekMotion(Number(e.currentTarget.value))}/>
     <div className="motion-meta"><span>{motion?.clip===clip.id?motion.time.toFixed(3):'0.000'} s</span><span>{(motion?.clip===clip.id?motion.frame:0)+1} / {clip.frames}</span></div>
 
-    <button className="character-action primary-button" disabled={busy||!motion?.active} onClick={()=>{engine?.captureMotion();onCapture();}}><Check size={15}/>{t('pose.captureMotion')}</button>
+    <button className="character-action primary-button" disabled={busy||!motion?.active} onClick={()=>{engine?.captureMotion(keepName);onCapture();}}><Check size={15}/>{t('pose.captureMotion')}</button>
     <button className="character-action" disabled={busy||!motion?.active} onClick={()=>engine?.cancelMotion()}><Undo2 size={14}/>{t('pose.cancelMotion')}</button>
     {clip.imported&&<><label className="setting-row"><span>{t('pose.motionInPlace')}</span><input type="checkbox" checked={motion?.inPlace??true} onChange={e=>engine?.setMotionInPlace(e.target.checked)}/></label><p className="field-help motion-source-note">{t('pose.motionAdapted',clip.imported.sampleRate)}</p>{clip.imported.ignoredTranslations>0&&<p className="field-help motion-source-note">{t('pose.motionBoneLengths')}</p>}</>}
     <label className="character-field">{t('pose.motionSpeed')}<select aria-label={t('pose.motionSpeed')} value={motion?.speed??1} onChange={e=>engine?.configureMotion(Number(e.target.value),motion?.loop??true)}>{[.25,.5,1,2].map(s=><option key={s} value={s}>{s}×</option>)}</select></label>

@@ -1,0 +1,27 @@
+.batch-shortcuts {display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,116px),1fr))}
+.batch-shortcuts .studio-action {flex-direction:column;gap:8px;min-height:70px;line-height:1.35;text-align:center;padding:9px 4px}
+.batch-shortcuts svg {color:var(--ui-accent-text)}
+.batch-dialog[open] {display:flex;flex-direction:column;width:548px;max-height:calc(100dvh - 32px);overflow:hidden;background:var(--surface);border-color:var(--control);padding:22px;gap:16px}
+.batch-dialog :is(.dialog-header,.batch-footer) {flex-shrink:0}
+.batch-scroll {min-height:0;overflow:auto;padding:0 4px 0 0;scrollbar-width:thin}
+.batch-dialog .dialog-description {margin:0 0 16px;font-size:13px;line-height:1.6}
+.batch-controls {border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.batch-controls label {display:flex;flex-direction:column;gap:7px;min-width:0;font-size:13px;line-height:1.5}
+.batch-controls .batch-alpha {flex-direction:row;align-items:center;align-self:end;min-height:38px;gap:8px}
+.batch-controls select {display:block;width:100%;min-height:38px;border-radius:var(--ui-control-radius);background:var(--ui-inset);border:1px solid var(--control);color:var(--text);padding:6px 8px;text-overflow:ellipsis}
+.batch-controls input {width:15px;height:15px;accent-color:var(--ui-accent)}
+.batch-dialog :is(select,button,input):focus-visible {outline:2px solid var(--ui-accent);outline-offset:-2px}
+.batch-summary,.batch-dialog .batch-hint,.batch-warning {font-size:12px;color:var(--muted);line-height:1.65;margin:12px 0 0}
+.batch-summary {display:grid;gap:4px;background:var(--ui-inset);padding:12px 14px;border-radius:var(--ui-card-radius);overflow-wrap:anywhere}
+.batch-summary strong {color:var(--text);font-size:13px;font-weight:600}
+.batch-warning {color:var(--ui-danger);background:var(--ui-danger-bg);padding:8px 12px;border-radius:var(--ui-control-radius)}
+.batch-footer {display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:1px solid var(--border);padding-top:16px;font-size:13px}
+.batch-footer>span {display:flex;align-items:center;gap:8px;color:var(--muted)}
+.batch-footer>button {width:auto;min-width:112px;min-height:38px}
+.batch-footer>div {flex:1;display:grid;gap:7px;min-width:0}
+.batch-footer progress {width:100%;height:7px;accent-color:var(--ui-accent)}
+@media(max-width:480px){
+  .batch-dialog[open] {padding:16px;gap:12px}
+  .batch-controls {grid-template-columns:1fr;gap:12px}
+  .batch-dialog .batch-footer {gap:10px;padding-top:12px}
+}

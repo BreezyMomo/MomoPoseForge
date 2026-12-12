@@ -70,6 +70,30 @@ describe('Fox 资产与单位适配',()=>{
   });
 });
 
+describe('小狐狸静态预设',()=>{
+  it('真实头颈的朝向符合抬头、嗅闻和回望，四爪不动，回到中立时清除尾部旋转',()=>{
+    const e=fixture(),rest=e.snapshot(),head=e.bones.b_Head_05,bind=head.getWorldQuaternion(new Quaternion());
+    const apply=(id:string)=>{
+      const preset=FOX_RIG.presets.find(p=>p.id===id)!;e.applyPreset(preset);
+      for(const [name,angles] of Object.entries(preset.fkDegrees!)){
+        const control=FOX_RIG.jointControls!.find(c=>c.name===name)!;
+        const actual=fkAngles(e.bones[name].quaternion,new Quaternion().fromArray(rest.joints[name].quaternion),control);
+        angles.forEach((value,i)=>{
+          expect(value).toBeGreaterThanOrEqual(control.limits![0][i]);expect(value).toBeLessThanOrEqual(control.limits![1][i]);
+          expect(actual[i]).toBeCloseTo(value,5);
+        });
+      }
+      for(const paw of FOX_RIG.contacts)expect(e.world(paw).toArray()).toEqual(rest.targets[paw]);
+      const rotation=head.getWorldQuaternion(new Quaternion()).multiply(bind.clone().invert());
+      return {forward:new Vector3(0,0,1).applyQuaternion(rotation),up:new Vector3(0,1,0).applyQuaternion(rotation)};
+    };
+    expect(apply('fox-look-up').forward.y).toBeGreaterThan(.6);
+    expect(apply('fox-sniff').forward.y).toBeLessThan(-.8);
+    const glance=apply('fox-look-back');expect(glance.forward.z).toBeLessThan(-.1);expect(glance.forward.x).toBeGreaterThan(.95);expect(glance.up.y).toBeGreaterThan(.95);
+    apply('neutral');expectPoseClose(e.snapshot(),rest);
+  });
+});
+
 describe('非零静止旋转的 FK 编辑',()=>{
   it('头部与尾巴中立角为零，旋转相对于绑定基准，未编辑关节保持原旋转',()=>{
     const e=fixture(),before=e.snapshot();e.select('b_Head_05');expect(e.info().rotation.every(v=>Math.abs(v)<1e-9)).toBe(true);e.setSelectedRotation(1,20);expect(e.info().rotation[1]).toBeCloseTo(20);

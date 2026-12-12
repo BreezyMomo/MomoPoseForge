@@ -12,10 +12,10 @@
 
 1. [快速上手](01-quick-start.md)：选择角色、调整姿势、保存工程、导出参考。
 2. [骨架与摆姿](02-posing-and-rigs.md)：了解不同角色能控制什么，怎样用 IK、FK 和固定点。
-3. [多角色与外观资源](03-scene-and-assets.md)：管理多个实例、切换骨架、换装和导入资源。
-4. [动画取姿与参考图](04-animation-and-reference.md)：从动作里选一帧，结合图片和道具继续调整。
-5. [相机、五视图与导出](05-camera-and-export.md)：设置观察与输出，选择绘画或 AI 所需通道。
-6. [工作台与保存](06-workspace-and-storage.md)：调整布局、主题和语言，了解数据与跨设备备份。
+3. [多角色与外观资源](03-scene-and-assets.md)：切换骨架、调体型、换装、复用角色档案和导入资源。
+4. [动画取姿与参考图](04-animation-and-reference.md)：从动画取姿，搭建布景，调整道具与灯光。
+5. [相机、五视图与导出](05-camera-and-export.md)：设置画幅，批量输出序列帧、精灵图集和 AI 控制图。
+6. [工作台与保存](06-workspace-and-storage.md)：编写分镜、设置关键帧、导出动态分镜，保存和恢复工程。
 
 遇到问题先看[常见问题](faq.md)。本地启动、依赖排错与发布方法在[开发与部署](development.md)。
 

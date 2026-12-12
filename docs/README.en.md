@@ -12,10 +12,10 @@ Start from a preset, then look up the task you need. Screenshots use a separate 
 
 1. [Quick start](01-quick-start.en.md): choose a character, pose it, save and export.
 2. [Rigs and posing](02-posing-and-rigs.en.md): supported controls, IK, FK and pins.
-3. [Characters and appearances](03-scene-and-assets.en.md): actor instances, rig switching, skins and local resources.
-4. [Animation and references](04-animation-and-reference.en.md): capture a frame, use an image or position a prop.
-5. [Cameras, five views and export](05-camera-and-export.en.md): frame the scene and choose drawing or AI channels.
-6. [Workspace and saving](06-workspace-and-storage.en.md): layouts, themes, language, local storage and portable backups.
+3. [Characters and appearances](03-scene-and-assets.en.md): rig switching, styling, profiles and local resources.
+4. [Animation and references](04-animation-and-reference.en.md): capture poses, arrange sets and adjust lights.
+5. [Cameras, five views and export](05-camera-and-export.en.md): frame the scene, batch export PNG sequences, sprite atlases and AI control images.
+6. [Workspace and saving](06-workspace-and-storage.en.md): script shots, set keyframes, export animated storyboards and save projects.
 
 See [FAQ](faq.en.md) for problems, or [Development](development.en.md) for local setup and deployment.
 

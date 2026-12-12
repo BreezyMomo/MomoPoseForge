@@ -13,7 +13,11 @@ afterEach(()=>language.setLanguage('zh-CN'));
 describe('PoseForge registers its panels in the shared workbench',()=>{
   it('keeps desktop pose panels while rejecting TextureForge panel IDs',()=>{
     const model=createPoseLayout(),layout=model.layoutPreset();
-    for(const id of ['presets','viewport','inspector','views'])expect(model.panelStack(layout,id)?.active).toBe(id);
+    for(const id of ['viewport','inspector','views'])expect(model.panelStack(layout,id)?.active).toBe(id);
+    expect(model.panelStack(layout,'presets')).toBeNull();
+    expect(model.panelStack(model.showPanel(layout,'presets'),'presets')?.active).toBe('presets');
+    const classic=model.layoutPreset('classic');
+    expect(model.sanitizeLayoutSettings({current:classic,named:[]}).current).toEqual(classic);
     const clean=model.sanitizeLayout({root:{kind:'stack',id:'foreign',panels:['nodes','library','timeline','viewport'],active:'nodes'},floats:[]});
     expect(clean.root).toMatchObject({panels:['viewport'],active:'viewport'});
     expect(model.LAYOUT_KEY).toBe(POSE_WORKBENCH_KEY);

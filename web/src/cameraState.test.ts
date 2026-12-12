@@ -4,6 +4,7 @@ import {Bone,Group,Object3D,Vector3,PerspectiveCamera,OrthographicCamera,Quatern
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {PoseEngine} from './PoseEngine';
+import {MAX_PROPS} from './sceneProps';
 import {captureCamera,restoreCamera,defaultCameraSettings,validateCameraSettings} from './cameraState';
 import {parseDocument} from './files';
 import {PRESETS} from './presets';
@@ -80,7 +81,7 @@ describe('斜角与垂直上下视图',()=>{
 describe('道具场景与接触辅助',()=>{
   it('道具上限与非法修改在产生历史前拦截，不改变人体、镜头或已有场景',async()=>{
     const e=await fixture(),body=e.snapshot().joints,camera=e.getCameraSettings().active;
-    for(let i=0;i<12;i++)e.addProp('box');const before=e.snapshot();vi.mocked(e.onCommit).mockClear();
+    for(let i=0;i<MAX_PROPS;i++)e.addProp('box');const before=e.snapshot();vi.mocked(e.onCommit).mockClear();
     expect(()=>e.addProp('chair')).toThrow('最多');expect(e.snapshot()).toEqual(before);expect(e.onCommit).not.toHaveBeenCalled();
     expect(e.snapshot().joints).toEqual(body);expect(e.getCameraSettings().active).toEqual(camera);
   });

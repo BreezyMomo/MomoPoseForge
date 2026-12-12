@@ -40,5 +40,17 @@ export const FOX_RIG:RigDefinition={
     b_RightFoot02_022:['b_RightLeg01_019','b_RightLeg02_020','b_RightFoot01_021','b_RightFoot02_022'],
   },contacts:['b_LeftHand_011','b_RightHand_08','b_LeftFoot02_018','b_RightFoot02_022'],mirrorPairs:[],
   capabilities:{hands:false,fullBodyIK:false,pins:true,floor:false,mirror:false,openPose:false,partialPresets:false},
-  presets:[{id:'neutral',name:'中立站姿',category:'基础',description:'恢复小狐狸的静止站姿'}],
+  presets:[
+    {id:'neutral',name:'中立站姿',category:'基础',description:'恢复小狐狸的静止站姿',fkDegrees:{}},
+    {id:'fox-look-up',name:'抬头',category:'表达',description:'扬起口鼻，望向上方，尾尖微翘',fkDegrees:{
+      b_Neck_04:[0,0,25],b_Head_05:[0,0,17],b_Tail01_012:[0,0,-16],b_Tail02_013:[0,0,-18],b_Tail03_014:[0,0,-12],
+    }},
+    {id:'fox-sniff',name:'低头嗅闻',category:'表达',description:'向前低头嗅闻，尾巴向后平展',fkDegrees:{
+      b_Neck_04:[0,0,-43],b_Head_05:[0,0,-15],b_Tail01_012:[0,0,-33],b_Tail02_013:[0,0,-23],b_Tail03_014:[0,0,14],
+    }},
+    {id:'fox-look-back',name:'回望',category:'表达',description:'回头看向左肩后方，尾巴向另一侧轻摆',fkDegrees:{
+      // Neck and head have different bind axes. Distribute yaw to keep the ears upright.
+      b_Neck_04:[33,42,-12],b_Head_05:[-13,44,10],b_Tail01_012:[0,-15,-10],b_Tail02_013:[0,-20,-12],b_Tail03_014:[0,10,-12],
+    }},
+  ],
 };

@@ -2,11 +2,13 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-Pose characters in your browser, compose scenes with people and a fox, and export drawing references or AI control images. Three.js renders the scene in real time; pose editing and file generation run locally in your browser.
+Pose people and foxes, frame a shot, and build a storyboard in your browser. Export drawing references or AI control images. Three.js renders the scene in real time. Pose editing and file generation run locally in your browser.
 
 **[Open editor](https://breezymomo.github.io/MomoPoseForge/) · [Illustrated manual](docs/README.en.md) · [Quick start](docs/01-quick-start.en.md) · [FAQ](docs/faq.en.md)**
 
 ![PoseForge workspace with characters, viewport, five views and properties](docs/images/en/workspace.jpg)
+
+*This screenshot shows the previous layout. The new top bar switches between Cast, Pose, Scene, Storyboard and Assets.*
 
 ## What you can do
 
@@ -14,8 +16,12 @@ Pose characters in your browser, compose scenes with people and a fox, and expor
 - **Pose each rig using its supported controls**: X Bot / Y Bot human IK, fingers, hand poses and mirroring; BodyChan / BodyKun limb IK, FK, hand poses and bend direction; Fox paw IK and head, torso and tail FK.
 - **Create drawing references** with presets, partial presets on supported rigs, line art, human construction guides, a reference image and basic prop contact helpers.
 - **Capture animation frames** as editable static poses. The fox includes native clips; compatible Mixamo human FBX / GLB animation can be imported.
-- **Replace a character appearance** with a compatible skinned GLB / FBX, and manage local character and motion resources.
+- **[Design characters](docs/03-scene-and-assets.en.md)** with body shape, clothing and color controls for built-in models. Save reusable profiles or load a compatible skinned GLB / FBX on the same rig.
+- **[Dress a scene](docs/04-animation-and-reference.en.md)** with four editable sets and five lighting moods. Adjust individual props, sky, floor, key and fill lights.
 - **Compose five live views** with independent orthographic/perspective projection and zoom, save camera bookmarks, change aspect ratio and resolution, and select true top/bottom directions.
+- **[Build a storyboard](docs/06-workspace-and-storage.en.md#arrange-shots-on-a-storyboard)** of up to 12 shots. Add dialogue, narration and notes, set timing, play the sequence and export a storyboard sheet or an animated PNG with captions.
+- **Animate the cast** with individual or whole-cast pose keys and transitions between shots. A character can move across a cut when its identity and rig match.
+- **[Batch export](docs/05-camera-and-export.en.md)** shot images, PNG sequences, transparent sprite atlases or AI control passes.
 - **Export useful channels**: shaded surfaces, line art, construction guides, skeletons, depth, normals and masks. X Bot / Y Bot provide human OpenPose; generic joints cover all visible characters.
 - **Use poses in other 3D applications**: export a static posed GLB, or retain bones, skinning and a current-pose clip. Export the selected character or the visible scene with embedded textures.
 - **Continue editing** with portable `.poseforge` projects, lightweight scene JSON, pose/hand favorites and undo/redo.
@@ -25,11 +31,11 @@ Rig capabilities differ: see [Rigs and posing](docs/02-posing-and-rigs.en.md). A
 
 ## First session
 
-1. Open the [editor](https://breezymomo.github.io/MomoPoseForge/) and select a character and rig on the left.
-2. Start with a pose preset. Select a viewport control, then use **Move W / Rotate E** and the properties panel.
-3. Expand **Scene characters** to add another instance. Use **Place character** to position the whole actor, then return to **Pose joints**.
-4. Set the views and output frame, then choose **Export**.
-5. Choose **Save project** and download a complete `.poseforge` for future editing.
+1. Open the [editor](https://breezymomo.github.io/MomoPoseForge/). In **Pose**, select a character and preset on the right. Open **Cast** to add a character or switch rigs.
+2. Select a viewport control, then use **Move W / Rotate E** and the properties panel to refine the pose.
+3. Choose a set in **Scene** and frame the shot. Select **Storyboard → Duplicate shot**, change the pose or camera, then select **Play storyboard**.
+4. In **Assets**, download a surface or line art PNG of the current view. Choose **Images and data** for five views or additional channels.
+5. Choose **Save project** and download a complete `.poseforge` to keep every shot and custom appearance.
 
 Moving a supported hand, foot or paw uses IK; rotating a joint uses FK. Unpin an endpoint before moving it directly. Whole-character placement moves its pins too.
 
@@ -43,7 +49,7 @@ Moving a supported hand, foot or paw uses IK; rotating a joint uses FK. Unpin an
 - [06 · Workspace and saving](docs/06-workspace-and-storage.en.md)
 - [FAQ](docs/faq.en.md) · [Development and GitHub Pages](docs/development.en.md)
 
-The top **Help** menu offers a quick guide, illustrated manual, FAQ and GitHub repository. Documentation follows the UI language. The lower-left help shortcut also opens the controls guide. The HTML manual is built and deployed with the editor.
+The top **Help** menu offers a quick guide, illustrated manual, FAQ and GitHub repository. Documentation follows the UI language. The HTML manual is built and deployed with the editor.
 
 ## Run locally
 

@@ -17,6 +17,9 @@ export function partName(id:string){
   return bodyNames[id]??(finger?`${finger[1]} ${digits[finger[2] as Digit].toLowerCase()} · joint ${finger[3]}`:id);
 }
 const presetNames:Record<string,[string,string]>={
+ 'fox-look-up':['Look up','Raise the muzzle and lift the tip of the tail'],
+ 'fox-sniff':['Sniff','Lower the head to follow a scent and stretch the tail back'],
+ 'fox-look-back':['Glance back','Look over the left shoulder and swing the tail to the other side'],
  neutral:['Neutral stance','Start from a relaxed stance'],'t-pose':['T pose','Extend both arms horizontally'],'a-pose':['A pose','Open both arms naturally'],weight:['Weight shift','Relaxed weight on one side'],hip:['Hand on hip','Hand at waist with elbow outward'],cross:['Arms crossed','Cross the forearms'],sit:['Seated','Seated with both knees forward'],'sit-lean':['Lean forward seated','Lean forward with hands on knees'],'cross-sit':['Cross-legged','Low seated pose with crossed legs'],squat:['Squat','Lower the pelvis with both feet grounded'],kneel:['One-knee kneel','Asymmetric stance with one knee down'],'both-kneel':['Two-knee kneel','Low kneeling pose'],walk:['Walking pose','Stride with natural arm swing'],run:['Running pose','Lean forward with bent knees and swinging arms'],lunge:['Lunge','A long forward and backward stride'],wave:['Wave','Raise a hand with palm forward'],raise:['Arms raised','Reach both arms upward'],turn:['Look back','Turn torso and head in opposite directions'],
 };
 export const presetName=(preset:Preset)=>english()?(presetNames[preset.id]?.[0]??preset.name):preset.name;
@@ -30,9 +33,14 @@ export function viewName(view:ViewSlot){const name=normalizeViewNames([view])[0]
 const gestureNames:Record<string,string>={open:'Open hand',fist:'Fist',point:'Point',relaxed:'Relaxed',peace:'Peace sign','thumbs-up':'Thumbs up',okay:'OK sign',pinch:'Pinch',grip:'Grip',cup:'Support',together:'Fingers together',hook:'Hook'};
 export const gestureName=(gesture:HandGesture,builtin=true)=>english()&&builtin?(gestureNames[gesture.id]??gesture.name):gesture.name;
 export function currentGestureName(name:string){if(!english())return name;if(name==='自定义')return 'Custom';const gesture=HAND_GESTURES.find(g=>g.name===name);return gesture?gestureName(gesture):name;}
-const propNames:Record<PropKind,string>={chair:'Chair',table:'Table',box:'Box',bar:'Bar'};
+const propNames:Record<PropKind,string>={
+  chair:'Chair',table:'Table',bench:'Bench',sofa:'Sofa',shelf:'Bookshelf',lamp:'Floor lamp',
+  box:'Box',bar:'Bar',sphere:'Ball',drum:'Cylinder',steps:'Steps',column:'Column',
+  board:'Chalkboard',clock:'Clock',books:'Books',pot:'Plant',window:'Window',rug:'Rug',
+  fence:'Fence',sign:'Stop sign',tree:'Tree',lantern:'Streetlight',case:'Suitcase',arch:'Arch',
+};
 export const propName=(kind:PropKind)=>english()?propNames[kind]:PROP_KINDS[kind];
-export function anchorName(kind:PropKind,anchor:{id:string;name:string}){if(!english())return anchor.name;return ({middle:'Bar center',center:kind==='chair'?'Seat center':'Top center',left:'Top left',right:'Top right',front:'Top front'} as Record<string,string>)[anchor.id]??anchor.name;}
+export function anchorName(kind:PropKind,anchor:{id:string;name:string}){if(!english())return anchor.name;return ({middle:'Bar center',center:['chair','bench','sofa'].includes(kind)?'Seat center':'Top center',left:'Top left',right:'Top right',front:'Top front'} as Record<string,string>)[anchor.id]??anchor.name;}
 export function partControl(name:string){
   if(!english())return controlDescription(name);
   if(/^(Left|Right)(Thumb|Index|Middle|Ring|Little)[123]$/.test(name))return {label:'Finger joint',help:'Adjust curl and spread below, or rotate this joint with the gizmo.'};

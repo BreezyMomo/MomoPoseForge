@@ -1,0 +1,206 @@
+/* PoseForge task navigation. Dock geometry, panel tabs and theme come from MomoWorkbench. */
+.app-shell .topbar {height:58px;gap:clamp(10px,1.3vw,24px);padding:0 16px}
+.topbar .brand {gap:7px;font-size:14px}
+.brand .brand-mark {width:23px}
+.app-shell .project-meta {flex:0 1 165px;gap:5px}
+.app-shell .project-meta input {width:100%;min-width:0;text-overflow:ellipsis}
+.studio-nav {display:flex;align-self:stretch;align-items:stretch;flex:none;gap:4px;margin:0 auto}
+.studio-nav button {position:relative;font-size:14px;white-space:nowrap;color:var(--muted);padding:0 clamp(9px,1.05vw,20px)}
+.studio-nav button:hover {color:var(--text);background:var(--ui-hover)}
+.studio-nav button[aria-pressed=true] {font-weight:600;color:var(--ui-accent-text)}
+.studio-nav button[aria-pressed=true]::after {content:'';position:absolute;bottom:0;left:15%;right:15%;height:3px;background:var(--ui-accent);border-radius:3px}
+.app-shell .top-actions {gap:6px;flex:none;flex-wrap:nowrap}
+.app-shell .top-actions :is(.text-button,.primary-button) {flex:none;display:flex}
+.compact-help-icon {display:none}
+@media (max-width:1550px) {.compact-help-icon {display:block}}
+@media (min-width:901px) {.app-shell .mobile-tools {display:none}}
+.pose-workbench-panel>.inspector-panel.mobile-open,.pose-workbench-panel>.preset-panel.mobile-open {position:static;inset:auto;z-index:auto;border:0;max-width:none}
+.pose-workbench-panel>.inspector-panel.mobile-open {display:block}
+.pose-workbench-panel>.preset-panel.mobile-open {display:flex}
+.pose-workbench .live-views-grid .view-tile .view-image,.story-strip .shot-image:has(img) {background:#e7e8e5}
+.pose-workbench .control-point-legend {bottom:51px;left:16px;color:#fff;background:#171e26c9;border-radius:var(--ui-control-radius);padding:5px 9px}
+.quick-grid .quick-image,.preset-grid:not(.saved-library *) .preset-image {background:radial-gradient(ellipse at 50% 40%,#515761,#32363e)}
+@media(max-height:790px) {
+  .pose-workbench .views-strip.live-views-strip {gap:2px;padding-block:2px;--camera-button:25px}
+  .pose-workbench .live-views-grid {min-height:67px}
+}
+.app-shell .top-actions .text-button {gap:6px;padding:7px}
+.app-shell .top-actions .primary-button {margin-left:4px}
+:root[data-appearance-theme] .app-shell .primary-button,
+.studio-section .studio-action.primary {background:var(--ui-accent);color:var(--ui-on-accent);border-color:transparent;font-weight:600}
+:root[data-appearance-theme] .app-shell .primary-button:enabled:hover,
+.studio-section .studio-action.primary:enabled:hover {background:var(--ui-accent-hover);color:var(--ui-on-accent)}
+.app-shell .statusbar {gap:14px;line-height:1.45}
+.app-shell .statusbar>span {min-width:0;white-space:nowrap;overflow:hidden}
+.app-shell .statusbar .save-status {display:flex;flex:none}
+.statusbar .toast {position:static;transform:none;z-index:auto;background:none;border:0;color:var(--text);padding:0;font-size:12px}
+.statusbar .toast>svg {color:var(--ui-accent-text)}
+.statusbar .toast button {padding:4px}
+.app-shell .statusbar:has(.toast) {min-height:30px;height:auto;padding-block:2px}
+.statusbar .save-status:has(.failed) {color:var(--ui-danger)}
+/* Selection, controls and thumbnails in the inspector */
+.pose-workbench-inspector {container:inspector / inline-size}
+.pose-workbench .inspector-panel .inspector-tabs {top:0;padding:4px 12px;flex-wrap:wrap;gap:4px}
+.pose-workbench .inspector-tabs button {display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:max-content;flex:1;padding-inline:3px}
+.studio-section {display:flex;flex-direction:column;gap:12px;margin:0;padding:16px 14px;min-width:0;border:0;border-bottom:1px solid var(--border);font-size:13px;color:var(--text)}
+.studio-section h2 {font-size:13px;font-weight:600;line-height:24px}
+.studio-row,.shot-title {display:flex;align-items:center;justify-content:space-between;gap:7px}
+.studio-row small,.studio-row>button {font-size:12px;color:var(--muted)}
+.studio-row>button {display:flex;align-items:center;gap:4px;padding:3px 0 3px 6px}
+.studio-row>button:hover {color:var(--ui-accent-text)}
+.studio-note,.story-save-help {font-size:12px;line-height:1.7;color:var(--muted);margin:0}
+.story-save-help {margin:0 0 14px;color:var(--ui-accent-text)}
+.quick-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+.quick-grid>button,.story-strip>button {display:flex;flex-direction:column;gap:6px;min-width:0;padding:0;font-size:12px;line-height:1.5;color:var(--muted);align-items:stretch}
+.quick-image,.shot-image {position:relative;background:var(--ui-inset);overflow:hidden;border-radius:var(--ui-card-radius);border:1px solid var(--border);display:grid;place-items:center}
+.quick-image {height:clamp(76px,32cqw,128px)}
+.quick-image img,.shot-image img {display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.quick-image i {position:absolute;top:5px;right:5px;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--ui-accent);color:var(--ui-on-accent)}
+.quick-grid button:enabled:hover .quick-image,.story-strip button:enabled:hover .shot-image {border-color:var(--muted)}
+.quick-grid button[aria-pressed=true],.story-strip button[aria-pressed=true] {color:var(--ui-accent-text);font-weight:600}
+.quick-grid button[aria-pressed=true] .quick-image,.story-strip button[aria-pressed=true] .shot-image {outline:2px solid var(--ui-accent);outline-offset:-2px}
+.studio-section :is(select,input:not([type=checkbox])),.shot-pager button,.shot-order button,.paper-picker button,.studio-action {
+  display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:max(34px,var(--ui-tab-height));padding:5px 8px;
+  background:var(--surface);color:var(--text);border:1px solid var(--control);border-radius:var(--ui-control-radius);font-size:12px
+}
+.studio-section :is(input:not([type=checkbox]),select) {flex:1;font-size:13px;min-height:36px}
+.studio-section :is(.shot-pager,.shot-order,.paper-picker) button:enabled:hover,.studio-action:enabled:hover {background:var(--raised);border-color:var(--muted)}
+.shot-pager,.shot-order,.paper-picker {display:flex;gap:6px}
+.shot-order button:not(:last-child),.paper-picker button {flex:1}
+.shot-order button:last-child:enabled:hover {color:var(--ui-danger);background:var(--ui-danger-bg)}
+.studio-section .paper-picker button {flex-direction:column;gap:7px;padding:6px}
+.studio-section .paper-picker button[aria-pressed=true] {border-color:var(--ui-accent);background:var(--ui-selected);color:var(--ui-accent-text)}
+.paper-picker i {width:100%;height:34px;border-radius:var(--ui-control-radius);background:linear-gradient(#788997,#a8b6be)}
+.paper-picker i[data-tone=sand] {background:linear-gradient(#a19385,#cec0ae)}
+.paper-picker i[data-tone=dark] {background:#202121}
+.studio-action {width:100%;min-height:38px;font-size:13px}
+.delivery-summary {display:grid;gap:5px;padding:12px;background:var(--surface);border-radius:var(--ui-card-radius);font-size:12px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.delivery-summary strong {color:var(--text)}
+.story-strip {height:100%;display:flex;align-items:stretch;gap:12px;overflow:auto;padding:10px 12px 6px;background:var(--ui-panel);scrollbar-width:thin}
+.story-strip button {flex:0 0 clamp(114px,14vw,215px)}
+.story-strip .shot-image {flex:1;min-height:42px}
+.story-strip .shot-label {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.story-strip .shot-add {flex-basis:125px}
+.shot-add .shot-image {border:1px dashed var(--control);background:none}
+/* Keep camera actions legible on every viewport background. */
+.pose-workbench-viewport {container:stage / inline-size}
+.studio-focus[hidden] {display:none!important}
+.app-shell[data-focused=true]>:is(.topbar,.statusbar,.mobile-tools,.pose-workbench:not(.studio-focus)) {display:none}
+.app-shell .studio-focus {padding:0}
+.studio-focus .stage-toolbar,.studio-focus .stage-wrap>:not(.viewport,.studio-focus-button,.reference-layer) {display:none}
+.app-shell:is([data-workspace=story],[data-workspace=assets]) :is(.stage-toolbar>.tool-group:first-child,.stage-toolbar>.tool-group:nth-child(2)>:not(.display-switch),.axis-widget,.stage-footnote) {display:none}
+.studio-shot-label {display:flex;align-items:center;gap:9px;font-size:12px;max-width:55%;white-space:nowrap}
+.studio-shot-label strong {overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.studio-shot-label svg {flex:none;color:var(--ui-accent-text)}
+.stage-wrap[data-framed=true] {container:film / size;background:var(--ui-inset)}
+/* The export camera retains vertical span. Fit wide shots on portrait screens,
+   and dim the unused sides on screens wider than the output. */
+.stage-wrap[data-framed=true] .viewport {height:min(100cqh,calc(100cqw / var(--output-aspect)));margin:auto}
+.studio-frame {position:absolute;inset:0;pointer-events:none;z-index:1}
+.stage-wrap[data-framed=true] .studio-frame {
+  width:min(100cqw,calc(100cqh * var(--output-aspect)));
+  height:min(100cqh,calc(100cqw / var(--output-aspect)));
+  margin:auto;outline:1px solid #ffffff50;box-shadow:0 0 0 200vmax #11151c99
+}
+.studio-thirds {position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(90deg,transparent calc(100% - 1px),#ffffff8c 0) 0 0/33.3333% 100%,linear-gradient(0deg,#ffffff8c 1px,transparent 0) 0 0/100% 33.3333%}
+.studio-focus-button {display:flex;gap:7px;align-items:center;justify-content:center;position:absolute;right:14px;top:14px;z-index:4;height:32px;min-width:32px;font-size:12px;padding-inline:8px}
+.pose-workbench .viewport-actions {top:14px;right:53px;gap:4px}
+.pose-workbench .view-label {left:14px;top:14px;padding:3px 6px 3px 10px;min-height:32px}
+.pose-workbench .stage-wrap :is(.view-label,.stage-footnote>span:first-child,.viewport-actions button,.studio-focus-button) {
+  border-radius:var(--ui-control-radius);background:#171e26e8;color:#f4f7fa;box-shadow:0 2px 6px #09121d24
+}
+.pose-workbench .viewport-actions .icon-button {height:32px;min-width:32px}
+.pose-workbench .stage-wrap :is(.viewport-actions button.active,.viewport-actions button:enabled:hover,.studio-focus-button:hover) {background:#343d49;color:white}
+.stage-wrap .view-label :is(h1,small) {color:inherit}
+.pose-workbench .stage-footnote>span:first-child {padding:6px 10px}
+.pose-workbench .stage-footnote>span:last-child {color:white;text-shadow:0 1px 4px #000}
+@container stage (max-width:740px) {
+  .pose-workbench .viewport-actions {right:14px;top:52px;flex-direction:column;max-width:max-content}
+  .pose-workbench .stage-wrap[data-framed=true] .viewport-actions {flex-direction:row;flex-wrap:nowrap}
+  .pose-workbench .stage-footnote>span:last-child,.stage-toolbar .with-label span,.stage-toolbar .toolbar-label span {display:none}
+}
+@container stage (max-width:520px) {
+  .display-switch button span,.pose-workbench .axis-widget {display:none}
+  .pose-workbench .stage-toolbar {gap:4px;padding:5px}
+  .stage-toolbar .tool-group {gap:3px}
+}
+@container inspector (max-width:245px) {
+  .quick-grid {gap:8px 6px}
+  .studio-section {padding-inline:10px}
+  .studio-section .shot-order button {padding-inline:4px}
+}
+@media (max-width:1550px) {
+  .app-shell .topbar {gap:9px;padding:0 12px}
+  .topbar .text-button span,.topbar .momo-header-label {display:none}
+  :lang(zh-CN) .topbar .text-button span {display:inline}
+  .app-shell .top-actions {gap:3px}
+  .app-shell .topbar .history-actions {padding-right:4px}
+  .app-shell .project-meta {flex-basis:124px}
+}
+@media (max-width:1350px) {
+  :lang(zh-CN) .topbar .text-button span {display:none}
+}
+@media (min-width:901px) and (max-width:1240px) {
+  .app-shell .topbar {gap:6px;padding:0 9px}
+  .app-shell .top-actions>button:not(.text-button),.app-shell .workbench-menu-host button[aria-haspopup] {padding-inline:5px}
+  .topbar .top-actions .primary-button span {display:none}
+}
+@media (max-width:1240px) {
+  .topbar .brand>span,.topbar .project-meta>svg {display:none}
+  .studio-nav button {font-size:13px;padding-inline:8px}
+  .app-shell .project-meta {flex-basis:106px}
+}
+@media (max-width:900px) {
+  .app-shell {min-height:0}
+  .app-shell .topbar {display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:42px 40px;height:auto;gap:0 6px;padding:3px 10px 0}
+  .app-shell .project-meta {display:flex;min-width:0;margin:0}
+  .studio-nav {grid-column:1/-1;grid-row:2;margin:0;justify-content:space-around}
+  .studio-nav button {flex:1}
+  .app-shell .mobile-tools {display:flex;height:38px;flex:none;border-color:var(--border);background:var(--surface);gap:7px;padding-inline:10px}
+  .app-shell .mobile-tools>button {visibility:visible;gap:4px}
+  .app-shell .top-actions {width:auto;grid-column:3;grid-row:1}
+  .app-shell .top-actions .primary-button {padding-inline:9px}
+  .app-shell .statusbar {padding-inline:10px}
+  .app-shell .statusbar>span:first-child {max-width:42%}
+  .app-shell .statusbar:has(.toast)>span {display:none}
+  .app-shell .statusbar .toast {max-width:none;font-size:11px}
+}
+@media (max-width:720px) {
+  .app-shell .topbar {position:relative;grid-template-rows:36px 39px 38px;padding-inline:6px}
+  .app-shell .topbar .top-actions {position:static;margin:0;width:100%}
+  .app-shell .topbar .project-meta input {text-align:left}
+  .app-shell .topbar .project-meta {justify-content:start}
+  .pose-workbench .control-point-legend {display:none}
+  .app-shell .topbar .top-actions :is(.open-project,.save-project,.history-actions) {position:absolute;top:5px;height:32px}
+  .app-shell .topbar .top-actions .open-project {right:40px}
+  .app-shell .topbar .top-actions .save-project {right:6px}
+  .app-shell .topbar .top-actions .history-actions {right:74px}
+  .app-shell .topbar .project-meta {margin-right:139px}
+  .app-shell .pose-help-menu .header-dropdown-panel {top:78px;right:8px}
+  .app-shell .topbar .brand>span {display:none}
+  .app-shell .project-meta {grid-column:2/-1;justify-content:end}
+  .app-shell .project-meta input {max-width:180px;text-align:right}
+  .app-shell .top-actions {grid-column:1/-1;grid-row:2;justify-content:space-between;gap:0;min-width:0}
+  .app-shell .top-actions .primary-button span {display:none}
+  .app-shell .top-actions .momo-header-button {padding-inline:5px}
+  .app-shell .top-actions .text-button {padding-inline:5px}
+  .app-shell .top-actions .primary-button {min-width:30px;width:32px;padding:0;justify-content:center}
+  .app-shell .top-actions .history-actions {display:flex;margin:0;padding:0}
+  .studio-nav {grid-row:3;gap:0}
+  .studio-nav button {padding:0 5px}
+  .app-shell .mobile-tools button {font-size:11px}
+}
+@media (max-width:480px) {
+  .app-shell .top-actions>button:not(.text-button),.app-shell .workbench-menu-host button[aria-haspopup] {padding-inline:6px}
+  .app-shell .top-actions>button[role=combobox] {max-width:91px}
+  .studio-nav button {font-size:12px}
+}
+@media (max-width:360px) {
+  .app-shell .top-actions>button:not(.text-button),.app-shell .workbench-menu-host button[aria-haspopup] {padding-inline:3px;font-size:12px}
+  .app-shell .top-actions>button[role=combobox] {max-width:80px}
+  .studio-nav button {padding:0 2px}
+}
+@media (max-width:380px) {
+  .mobile-tools button svg {display:none}
+  .app-shell .top-actions .history-actions .icon-button {min-width:26px;width:26px}
+}

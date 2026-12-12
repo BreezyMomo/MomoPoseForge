@@ -37,6 +37,24 @@ function withRealHandles(e:PoseEngine){
 function expectHandlesAligned(e:PoseEngine){expect(e.handles.length).toBeGreaterThan(0);for(const h of e.handles)expect(h.getWorldPosition(new Vector3()).distanceTo(e.world(h.userData.part)),h.userData.part).toBeLessThan(1e-9);}
 function importedClip(e:PoseEngine){const root=e.rest.joints.Hips.position,id='c'.repeat(64),clip=new AnimationClip('Owned clip',1,[...Object.entries(e.rest.joints).map(([n,j])=>new QuaternionKeyframeTrack(`${n}.quaternion`,[0,1],[...j.quaternion,...j.quaternion])),new VectorKeyframeTrack('Hips.position',[0,1],[...root,...root])]);Object.assign(clip,{uuid:`${XBOT_RIG.id}@1:${id}:0:v1`});clip.userData={momoMotion:{assetId:id,fileName:'owned.fbx',format:'fbx',rig:XBOT_RIG.id,rigVersion:1,adapterVersion:1,sampleRate:30,root:'Hips',rootOrigin:root,mappedBones:20,ignoredTranslations:0,reference:'skin-bind'}};return clip;}
 
+describe('小狐狸静态预设的角色隔离',()=>{
+  it('移动、转向并固定前爪后可独立摆姿，缩略图、切回骨架及场景恢复都保留原状态',async()=>{
+    const e=fixture(),human=actor(e);await e.addActor(FOX_RIG);e.moveActor([1.2,.2,-.5],38);
+    e.select('b_LeftUpperArm_09');e.setSelectedRotation(2,18);const paw='b_LeftHand_011';e.select(paw);e.setPin(true,true);
+    const before=e.snapshot(),anchor=e.world(paw),preset=(id:string)=>FOX_RIG.presets.find(p=>p.id===id)!;
+    e.applyPreset(preset('fox-look-up'));expect(e.snapshot().root).toEqual(before.root);expect(e.pins).toEqual(before.pins);
+    expect(e.world(paw).distanceTo(anchor)).toBeLessThan(1e-9);expect(e.targets[paw]).toEqual(anchor.toArray());
+    const first=actor(e);await e.duplicateActor();e.applyPreset(preset('fox-sniff'));const second=actor(e);
+    expect(second.pose.joints.b_Head_05).not.toEqual(first.pose.joints.b_Head_05);expect(actor(e,first.id)).toEqual(first);expect(actor(e,human.id)).toEqual(human);
+    e.renderImage=vi.fn(()=>{expect(e.pins).toEqual({});return {toDataURL:()=>JSON.stringify(e.snapshot().joints.b_Head_05)} as unknown as HTMLCanvasElement;});
+    const scene=e.sceneSnapshot();expect(new Set(Object.values(e.presetThumbnails())).size).toBe(4);expect(e.sceneSnapshot()).toEqual(scene);
+    await e.replaceActorRig(XBOT_RIG);expect(()=>e.applyPreset(preset('fox-look-back'))).toThrow('骨架');await e.replaceActorRig(FOX_RIG);
+    expect(actor(e).pose.joints).toEqual(second.pose.joints);expect(e.world(paw).distanceTo(new Vector3().fromArray(second.pose.pins[paw]!.position))).toBeLessThan(1e-9);
+    expect(actor(e,first.id)).toEqual(first);expect(actor(e,human.id)).toEqual(human);
+    await e.restoreScene(readSceneDocument(JSON.stringify(scene)),{},false);expect(e.sceneSnapshot()).toEqual(scene);
+  });
+});
+
 describe('场景 GLB 导出范围与隔离',()=>{
   it('八个同骨架与混合实例在保存恢复后独立导出；隐藏角色不参与，锁定角色保留',async()=>{
     const e=fixture();await e.duplicateActor();await e.addActor(FOX_RIG);await e.addActor(FOX_RIG);await e.addActor(YBOT_RIG);await e.addActor(BODYCHAN_RIG);await e.addActor(BODYKUN_RIG);await e.addActor(XBOT_RIG);
@@ -296,9 +314,88 @@ describe('场景事务、历史和通用导出数据',()=>{
 
 describe('多角色完整工程包',()=>{
   beforeEach(()=>{vi.stubGlobal('indexedDB',new IDBFactory());});
+  it('分镜切换骨架后重开活动格，其他格的自定义外观去重携带并可恢复多人导出',async()=>{
+    const {createSceneBundle,readSceneBundle,scenePackageOptions}=await import('./sceneBundle');
+    const {createStoryboard}=await import('./storyboard');
+    const {characterLibrary}=await import('./characterLibrary');
+    const {sha256}=await import('./projectBundle');
+    const e=fixture();
+    await e.duplicateActor();
+    await e.addActor(FOX_RIG);
+    e.select('b_LeftHand_011');e.setPin(true);
+    const doc=e.sceneSnapshot(),source=bytes('../public/models/xbot.glb');
+    const ref={id:await sha256(source),name:'Film',rig:XBOT_RIG.id,rigVersion:XBOT_RIG.version};
+    await characterLibrary.put({ref,bytes:source});
+    doc.actors[0].pose.appearance=ref;
+    doc.actors[1].pose.appearance=ref;
+    const board=createStoryboard(doc,'相遇');
+    board.frames.push({title:'离开',scene:structuredClone(doc)});
+    board.active=1;
+    e.selectActor(doc.actors[0].id);
+    await e.replaceActorRig(FOX_RIG);
+    e.moveActor([2,0,1],35);
+    e.addProp('chair');
+    const current=e.sceneSnapshot();
+    const data=await (await createSceneBundle(current,e.actorMotions(),[],board)).arrayBuffer();
+    expect(board.frames[1].scene).toEqual(doc);
+    vi.stubGlobal('indexedDB',new IDBFactory());
+    const packet=await readSceneBundle(data);
+    expect(packet.board?.active).toBe(1);
+    expect(packet.board?.frames.map(f=>f.scene)).toEqual([doc,current]);
+    expect(packet.scene).toEqual(current);
+    expect(packet.characters).toHaveLength(1);
+    expect(await characterLibrary.get(ref)).toBeUndefined();
+    const target=fixture();
+    await target.restoreScene(packet.scene,scenePackageOptions(packet));
+    expect(target.sceneSnapshot()).toEqual(current);
+    expect(target.openPose(camera(),512,512,false).people).toHaveLength(1);
+    await target.restoreScene(packet.board!.frames[0].scene);
+    expect(target.sceneSnapshot()).toEqual(doc);
+    expect(target.sceneJoints(camera(),512,512).actors).toHaveLength(3);
+    expect(target.openPose(camera(),512,512,false).people).toHaveLength(2);
+  });
   it('不同骨架、显隐锁定、道具与相机随场景保存，内置围巾不重复打包',async()=>{const {createSceneBundle,readSceneBundle}=await import('./sceneBundle'),e=fixture();await e.addActor(FOX_RIG);const doc=e.sceneSnapshot(),ref=FOX_RIG.appearances![0];doc.actors[1].pose.appearance={id:ref.id,name:ref.name,rig:FOX_RIG.id,rigVersion:1};doc.actors[0].locked=true;const data=await (await createSceneBundle(doc,e.actorMotions(),[])).arrayBuffer(),packet=await readSceneBundle(data);expect(packet.scene).toEqual(doc);expect(packet.characters).toEqual([]);expect(packet.motions).toEqual([]);});
   it('两个人体共享自定义外观只存一份，换设备空库能为每个实例准备同一源文件',async()=>{const {createSceneBundle,readSceneBundle,scenePackageOptions}=await import('./sceneBundle'),{sha256}=await import('./projectBundle'),{characterLibrary}=await import('./characterLibrary'),e=fixture();await e.duplicateActor();const source=bytes('../public/models/xbot.glb'),ref={id:await sha256(source),name:'Shared',rig:XBOT_RIG.id,rigVersion:1};await characterLibrary.put({ref,bytes:source});const doc=e.sceneSnapshot();doc.actors.forEach(a=>{a.pose.appearance=ref;});const packet=await readSceneBundle(await (await createSceneBundle(doc,[],[])).arrayBuffer());expect(packet.characters).toHaveLength(1);const destination=fixture();await destination.restoreScene(packet.scene,scenePackageOptions(packet));expect(destination.sceneSnapshot()).toEqual(doc);expect(destination.actorList()).toHaveLength(2);expect(destination.bones.Hips).not.toBe((destination as any).actors.get(doc.actors[0].id).state.bones.Hips);});
   it('同一动画只打包一次，每个角色仍保留自己的选段与时间书签',async()=>{const {createSceneBundle,readSceneBundle,scenePackageOptions,sceneClipKey}=await import('./sceneBundle'),e=fixture(),first=e.info().activeActor!,clip=importedClip(e);e.installImportedMotions([clip]);e.motion!.remember(clip.uuid,.3);await e.duplicateActor();const second=e.info().activeActor!;e.installImportedMotions([clip]);e.motion!.remember(clip.uuid,.7);const doc=e.sceneSnapshot(),packet=await readSceneBundle(await (await createSceneBundle(doc,e.actorMotions(),[sceneClipKey(first,clip.uuid),sceneClipKey(second,clip.uuid)])).arrayBuffer());expect(packet.motions).toHaveLength(1);const destination=fixture();await destination.restoreScene(packet.scene,scenePackageOptions(packet));const motions=destination.actorMotions();expect(motions.map(a=>a.state!.time)).toEqual([.3,.7]);expect(motions.map(a=>a.clips.length)).toEqual([1,1]);expect(motions.every(a=>!a.state!.active&&!a.state!.playing)).toBe(true);expect(destination.sceneSnapshot()).toEqual(doc);});
   it('未勾选外部片段不进包；旧单角色包仍可打开',async()=>{const {createSceneBundle,readSceneBundle}=await import('./sceneBundle'),{createProjectBundle}=await import('./projectBundle'),e=fixture(),clip=importedClip(e);e.installImportedMotions([clip]);e.motion!.remember(clip.uuid,.5);const packet=await readSceneBundle(await (await createSceneBundle(e.sceneSnapshot(),e.actorMotions(),[])).arrayBuffer());expect(packet.motions).toEqual([]);expect(packet.actors[0].bookmark).toBeUndefined();const old=await readSceneBundle(await (await createProjectBundle(e.snapshot(),XBOT_RIG,[clip],e.motion!.state())).arrayBuffer());expect(old.scene.actors).toHaveLength(1);expect(old.motions).toHaveLength(1);expect(old.actors[0].bookmark?.time).toBe(.5);});
   it('将人体动画错误关联到狐狸时拒绝，资源写入和原场景均不改变',async()=>{const {createSceneBundle,readSceneBundle,scenePackageOptions,sceneClipKey}=await import('./sceneBundle'),e=fixture(),clip=importedClip(e),humanId=e.info().activeActor!;e.installImportedMotions([clip]);await e.addActor(FOX_RIG);const packet=await readSceneBundle(await (await createSceneBundle(e.sceneSnapshot(),e.actorMotions(),[sceneClipKey(humanId,clip.uuid)])).arrayBuffer());packet.actors.find(a=>a.actorId===packet.scene.activeActor)!.clips=[clip.uuid];const destination=fixture(),before=destination.sceneSnapshot();await expect(destination.restoreScene(packet.scene,scenePackageOptions(packet))).rejects.toThrow(/骨架/);expect(destination.sceneSnapshot()).toEqual(before);});
+});
+
+describe('场景工坊与多角色工程',()=>{
+  it('同骨架和混合角色共享环境与道具，切换骨架再保存并打开，保留各格的环境、着色及场景导出范围',async()=>{
+    const {createSceneBundle,readSceneBundle}=await import('./sceneBundle');
+    const {SceneSession,readEditingDraft}=await import('./sceneSession');
+    const {MOODS}=await import('./sceneEnvironment');
+    const e=fixture();await e.duplicateActor();await e.addActor(FOX_RIG);
+    const neutral=e.sceneSnapshot();
+    e.addSceneSet('garden');
+    expect(e.sceneSnapshot().actors).toEqual(neutral.actors);
+    e.changeProp(e.props[0].id,{color:'#8b7754'});
+    const initial=e.sceneSnapshot();
+    await e.replaceActorRig(XBOT_RIG);expect(e.environment).toEqual(initial.environment);
+    await e.replaceActorRig(FOX_RIG);expect(e.sceneSnapshot().props).toEqual(initial.props);
+    expect(e.sceneSnapshot().actors.slice(0,2)).toEqual(neutral.actors.slice(0,2));
+    const session=new SceneSession();
+    session.open(initial,'晨光');
+    const restore=async(scene:typeof initial)=>{await e.restoreScene(scene,{},false);return e.sceneSnapshot();};
+    await session.change('duplicate',-1,'夜晚',restore);
+    e.setEnvironment(MOODS.night);
+    session.record(e.sceneSnapshot(),true,new Map());
+    await session.change('undo',-1,'',restore);expect(e.environment).toEqual(initial.environment);
+    await session.change('redo',-1,'',restore);expect(e.environment).toEqual(MOODS.night);
+    const saved=readEditingDraft(session.draft());
+    const packet=await readSceneBundle(await (await createSceneBundle(e.sceneSnapshot(),[],[],saved.board)).arrayBuffer());
+    expect(packet.board!.frames.map(f=>f.scene.environment)).toEqual([initial.environment,MOODS.night]);
+    const fresh=fixture();await fresh.restoreScene(packet.scene);
+    expect(fresh.environment).toEqual(MOODS.night);expect(fresh.props).toEqual(initial.props);
+    expect(fresh.snapshot()).not.toHaveProperty('environment');
+    const model=fresh.snapshotModelExport({mode:'static',scope:'scene'});
+    expect(model.scene.children.filter(c=>c.userData.actorId)).toHaveLength(3);
+    expect(model.scene.children.find(c=>c.userData.kind==='props')!.children).toHaveLength(initial.props!.length);
+    expect(model.scene.children.some(c=>c.type.includes('Light'))).toBe(false);
+    model.dispose();
+    await fresh.restoreScene(neutral);expect(fresh.environment).toBeUndefined();expect(fresh.props).toEqual([]);
+    await expect(fresh.restoreScene({...initial,environment:{...MOODS.daylight,key:-1}})).rejects.toThrow('环境');
+    expect(fresh.environment).toBeUndefined();expect(fresh.sceneSnapshot().actors).toEqual(neutral.actors);
+  });
 });

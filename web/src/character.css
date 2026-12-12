@@ -65,3 +65,104 @@
 @media(max-width:500px){.asset-dialog{padding:18px;max-height:calc(100dvh - 24px)}.asset-filters{gap:12px}.asset-dialog .dialog-footer{gap:8px}.asset-note{font-size:10px}}
 @media(max-width:1100px){.topbar .top-actions .open-project,.topbar .top-actions .save-project{display:inline-flex;font-size:0;gap:0;padding:6px;min-width:28px}.topbar .top-actions{gap:5px}}
 @media(max-width:650px){.actor-quick-select{min-height:36px}.actor-edit-mode button{min-height:34px}.actor-icon{width:32px;height:36px}.actor-select{min-height:40px}.actor-add select,.actor-add>button{min-height:36px}}
+
+.character-workshop {
+  --workshop-height:max(32px,var(--ui-tab-height));
+  container:character / inline-size;
+  padding:12px 14px 18px;
+  color:var(--text);
+  font-size:12px;
+}
+.character-workshop fieldset {padding:0;margin:0;border:none;min-width:0}
+.character-workshop .section-label {margin-bottom:8px;min-height:var(--workshop-height)}
+.character-workshop .section-label h2 {font-size:13px;font-weight:600;margin:0}
+.character-workshop :is(button,input,select) {min-width:0;font:inherit;color:inherit}
+.character-workshop :is(button,input,select):focus-visible {outline:2px solid var(--ui-selection,var(--accent));outline-offset:1px}
+.character-workshop button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:4px 6px;
+  min-height:var(--workshop-height);
+  border-radius:var(--ui-control-radius);
+}
+.character-workshop button:hover:not(:disabled) {background:var(--raised);color:var(--text)}
+.character-workshop :is(button,input,select):disabled {opacity:.45;cursor:default}
+.character-workshop :is(input[type=text],select) {
+  min-height:var(--workshop-height);width:100%;border:1px solid var(--control);
+  border-radius:var(--ui-control-radius);background:var(--ground);padding:4px 8px;box-sizing:border-box;
+  color:var(--text);text-overflow:ellipsis;
+}
+.character-workshop option {background:var(--surface);color:var(--text)}
+.workshop-tabs {
+  display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;
+  padding:3px;background:var(--ground);border-radius:var(--ui-control-radius);
+  margin:0 0 14px;
+}
+.workshop-tabs button {color:var(--muted);padding-inline:2px}
+.workshop-tabs button[aria-pressed=true] {background:var(--raised);color:var(--text);font-weight:600}
+.character-workshop .workshop-note {font-size:11px;line-height:1.7;color:var(--muted);margin:12px 0 6px}
+.character-workshop .profile-link {color:var(--ui-accent-text,var(--accent))}
+.character-workshop .workshop-reset {border:1px solid var(--border);width:100%;margin-top:6px;color:var(--muted)}
+.character-workshop .shape-control {display:flex;align-items:flex-end;gap:6px;margin-bottom:10px}
+.shape-control label {
+  flex:1;min-width:0;display:grid;
+  grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 6px;
+}
+.shape-control output {color:var(--muted);font-variant-numeric:tabular-nums}
+.shape-control input[type=range] {
+  display:block;grid-column:1/-1;width:100%;margin:0;accent-color:var(--ui-selection,var(--accent));
+  height:var(--workshop-height);cursor:ew-resize;touch-action:none;
+}
+.shape-control button {width:var(--workshop-height);color:var(--muted)}
+.workshop-line {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.character-swatches {
+  display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;align-items:center;
+}
+.character-swatches button {padding:0;min-width:0;min-height:26px}
+.character-swatches span,.studio-color-well,.garment-empty {
+  box-sizing:border-box;display:block;border-radius:var(--ui-control-radius);border:1px solid var(--control);
+  aspect-ratio:1;width:100%;max-width:var(--workshop-height);
+}
+.character-swatches button[aria-pressed=true] span {outline:2px solid var(--text);outline-offset:1px}
+.character-workshop .studio-color-well {
+  cursor:pointer;padding:3px;background:conic-gradient(#ca7472,#e2b964,#85b27d,#5da9c0,#857ac3,#ca7472);
+  height:auto;color-scheme:inherit;overflow:hidden;
+}
+.studio-color-well::-webkit-color-swatch-wrapper {padding:0}
+.studio-color-well::-webkit-color-swatch {border:1px solid var(--surface);border-radius:var(--ui-control-radius)}
+.garment-empty {background:linear-gradient(-45deg,transparent 48%,var(--border) 48% 52%,transparent 52%)}
+.garment-control {display:grid;grid-template-columns:minmax(0,1fr) var(--workshop-height);gap:8px;align-items:end;margin-bottom:10px}
+.garment-control label {display:grid;grid-template-columns:minmax(54px,30%) minmax(0,1fr);gap:6px;align-items:center}
+.profile-save label {display:flex;flex-direction:column;gap:6px}
+.profile-save button {margin:8px 0 14px;width:100%;border:1px solid var(--control);background:var(--ground)}
+.profile-list {display:grid;gap:7px}
+.profile-card {
+  display:flex;align-items:center;min-width:0;
+  padding:4px;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--ui-card-radius);
+}
+.profile-card form {display:flex;flex:1;align-items:center;gap:3px;min-width:0}
+.profile-card .profile-apply {flex:1;justify-content:flex-start;text-align:left;padding:2px 4px 2px 2px}
+.profile-apply img {width:35px;height:43px;object-fit:contain;background:var(--raised);border-radius:var(--ui-control-radius)}
+.profile-card svg,.profile-apply img {flex:none}
+.profile-apply span {min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-confirm {display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;flex:1;line-height:1.5;overflow-wrap:anywhere}
+.profile-confirm span {width:100%;padding:4px}
+.profile-confirm button:last-child {border:1px solid var(--control)}
+@container character (max-width:269px) {
+  .character-swatches {grid-template-columns:repeat(5,minmax(0,1fr));justify-items:center}
+  .character-swatches button {width:100%}
+}
+@container character (max-width:229px) {
+  .workshop-tabs {grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .garment-control label {grid-template-columns:1fr}
+}
+@container character (max-width:190px) {
+  .profile-card {flex-wrap:wrap;justify-content:flex-end}
+  .profile-card .profile-apply {flex-basis:100%}
+}
+@media(pointer:coarse) {
+  .character-workshop {--workshop-height:42px}
+  .profile-card button,.character-workshop .profile-link {min-width:36px}
+  .character-swatches {grid-template-columns:repeat(5,minmax(0,1fr));justify-items:center}
+  .character-swatches button {width:100%;min-height:40px}
+}
