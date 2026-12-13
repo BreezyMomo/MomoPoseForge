@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Captions,ChevronLeft,ChevronRight,Clapperboard,Diamond,Film,LoaderCircle,Pause,Play,Repeat2,RotateCcw,Trash2,X} from 'lucide-react';
+import {Captions,ChevronDown,ChevronLeft,ChevronRight,Clock3,Diamond,Film,LoaderCircle,MessageSquareText,NotebookPen,Pause,Play,Quote,Repeat2,RotateCcw,Trash2,X} from 'lucide-react';
 import type {Storyboard,StoryFrame} from './storyboard';
 import type {PoseEngine} from './PoseEngine';
 import {parseDocument} from './files';
@@ -14,8 +14,9 @@ function TextField({frame,field,edit}:{frame:StoryFrame;field:Field;edit:EditDet
   const value=frame[field]??'';
   const [text,setText]=useState(value);
   useEffect(()=>setText(value),[value]);
-  return <label className="script-field">{t('pose.time.'+field)}
-    <textarea rows={2} value={text} maxLength={field==='notes'?2000:600} placeholder={field==='notes'?t('pose.time.notesHelp'):''}
+  return <label className="script-field" data-field={field}>
+    {field==='notes'?<span><NotebookPen size={16}/>{t('pose.time.notes')}</span>:<Quote size={16}/>}
+    <textarea aria-label={t('pose.time.'+field)} rows={2} value={text} maxLength={field==='notes'?2000:600} placeholder={field==='notes'?t('pose.time.notesHelp'):t('pose.time.'+field)}
       onChange={e=>setText(e.target.value)} onKeyDown={e=>{
         if(e.key==='Escape')setText(value);
         if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))e.currentTarget.blur();
@@ -37,22 +38,29 @@ function Interpolation({value,change,label}:{value:Transition;change:(mode:Trans
     {TRANSITIONS.map(mode=><option key={mode} value={mode}>{t('pose.time.'+mode)}</option>)}
   </select>;
 }
-export function ShotEditor({board,edit,play}:{board:Storyboard;edit:EditDetails;play:(ms:number)=>void}){
-  const frame=board.frames[board.active],start=shotStarts(board)[board.active];
+export function ShotEditor({board,edit}:{board:Storyboard;edit:EditDetails}){
+  const frame=board.frames[board.active];
   return <>
     <div className="timing-grid">
-      <label>{t('pose.time.duration')}<Seconds value={duration(frame)} min={100} max={60000} change={ms=>edit(retime(frame,ms))} label={t('pose.time.duration')}/></label>
-      <label>{t('pose.time.transition')}<Interpolation label={t('pose.time.transition')} value={frame.transition??'cut'} change={transition=>edit({transition})}/></label>
+      <label>{t('pose.shotDuration')}<span><Clock3 size={14}/><Seconds value={duration(frame)} min={100} max={60000} change={ms=>edit(retime(frame,ms))} label={t('pose.time.duration')}/><small>{t('pose.shotSeconds')}</small></span></label>
+      <label>{t('pose.time.transition')}<span><Interpolation label={t('pose.time.transition')} value={frame.transition??'cut'} change={transition=>edit({transition})}/><ChevronDown size={14}/></span></label>
     </div>
     {frame.keys?.length?<p className="studio-note">{t('pose.time.retime')}</p>:null}
     {frame.transition&&frame.transition!=='cut'&&<p className="studio-note">{t(board.active+1===board.frames.length?'pose.time.lastShot':'pose.time.transitionHint')}</p>}
-    <button type="button" className="studio-action timeline-play" onClick={()=>play(0)}><Play size={14}/>{t('pose.time.play')} · {timeLabel(totalDuration(board))}</button>
-    <details className="shot-script" key={board.active} open={!!frame.dialogue||!!frame.narration||!!frame.notes}>
-      <summary><Captions size={16}/>{t('pose.time.script')}<span>{t('pose.time.notes')}</span></summary>
-      <div>{(['dialogue','narration','notes'] as const).map(field=><TextField key={field} frame={frame} field={field} edit={edit}/>)}</div>
-    </details>
-    {start>0&&<button className="timeline-link" onClick={()=>play(start)}>{t('pose.time.playShot')} · {timeLabel(start)}<ChevronRight size={14}/></button>}
   </>;
+}
+
+export function ShotScript({frame,edit}:{frame:StoryFrame;edit:EditDetails}){
+  const [field,setField]=useState<'dialogue'|'narration'>(()=>frame.narration&&!frame.dialogue?'narration':'dialogue');
+  return <section className="shot-script studio-section">
+    <h2><MessageSquareText size={17}/>{t('pose.time.script')}</h2>
+    <div className="script-switch" role="group" aria-label={t('pose.time.script')}>
+      {(['dialogue','narration'] as const).map(key=><button key={key} type="button" aria-pressed={field===key}
+        data-filled={!!frame[key]?.trim()} onClick={()=>setField(key)}>{t('pose.time.'+key)}</button>)}
+    </div>
+    <TextField key={field} frame={frame} field={field} edit={edit}/>
+    <TextField frame={frame} field="notes" edit={edit}/>
+  </section>;
 }
 
 type KeyProps={board:Storyboard;engine:PoseEngine;edit:EditDetails;play:(ms:number)=>void;
@@ -96,8 +104,8 @@ export function KeyEditor({board,engine,edit,play,disabled,notify,selected,selec
       <div className="track-rows">
         <input className="key-cursor" type="range" min={0} max={end} step={10} value={time}
           aria-label={t('pose.time.seek')} onChange={e=>setTime(Number(e.target.value))}/>
-        {actors.map(a=><div key={a.id} className="key-track">
-          <button type="button" title={a.name} className="track-name" aria-pressed={a.id===actor.id} onClick={()=>select(a.id)}>{a.name}</button>
+        {actors.map((a,i)=><div key={a.id} className="key-track">
+          <button type="button" title={a.name} className="track-name" aria-pressed={a.id===actor.id} onClick={()=>select(a.id)}>{String(i+1).padStart(2,'0')} · {a.name}</button>
           <div className="key-rule">
             <i style={{left:time/end*100+'%'}}/>
             {track(frame,a).map(k=><button key={k.timeMs} type="button" className="key-marker"

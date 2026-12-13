@@ -1,0 +1,131 @@
+/* Keep the view, actor colours and all rendering passes independent of the shell. */
+:root[data-appearance-theme=xuanhei] .app-shell {
+  --ui-bg:#121419;--ui-header:#13151a;--ui-inset:#14161a;--ui-panel:#1a1c21;--ui-section:#1e2026;
+  --ui-surface:#262930;--ui-hover:#31353d;--ui-line:#2d3037;--ui-line-strong:#474d59;
+  --ui-text:#eef0f5;--ui-muted:#b2b8c6;--ui-subtle:#959eaf;
+}
+:root[data-appearance-theme=xuanhei]:not([data-pose-custom-colors~=action]) .app-shell {
+  --ui-accent:#edbd74;--ui-on-accent:#201609;--ui-accent-text:#f5c57f;--ui-accent-hover:#ffd18b;
+}
+:root[data-appearance-theme=xuanhei]:not([data-pose-custom-colors~=selection]) .app-shell {
+  --ui-selection:#f4c783;--ui-selection-surface:#352f27;--ui-selection-line:#906f40;--ui-selected:var(--ui-selection-surface);
+}
+:root[data-interface-style=refined] .app-shell {--ui-control-radius:5px;--ui-card-radius:6px}
+.app-shell {
+  --ground:var(--ui-bg);--surface:var(--ui-surface);--border:var(--ui-line);--raised:var(--ui-hover);
+  --control:var(--ui-line-strong);--text:var(--ui-text);--muted:var(--ui-muted);--faint:var(--ui-subtle);
+  --accent:var(--ui-accent);--tool-pad:clamp(12px,1.25vw,18px);
+  color:var(--text);min-height:0;
+}
+.app-shell :is(input,textarea,button,summary,a,select):focus-visible {outline:2px solid var(--ui-navigation);outline-offset:-2px}
+.app-shell button:disabled {color:var(--faint);opacity:.62}
+.app-shell .topbar {
+  background:var(--ui-header);color:var(--ui-header-text);border-color:var(--border);
+}
+.app-shell .brand {gap:8px;font-weight:400;font-size:15px;letter-spacing:-.35px}
+.app-shell .brand-mark {color:var(--ui-accent-text);width:22px}
+.app-shell .brand-light {font-weight:600}
+.app-shell .topbar .project-meta {gap:3px;min-width:0;color:var(--faint)}
+.app-shell .topbar .project-meta input {
+  field-sizing:content;width:auto;min-width:3em;max-width:100%;padding:6px 4px;font-size:13px;line-height:1.35;
+}
+.app-shell .project-meta svg {flex:none}
+.app-shell .project-meta .status-dot:not(.failed) {display:none}
+.app-shell .topbar .history-actions {order:-1}
+.app-shell .topbar .top-actions .text-button span,.app-shell .topbar .momo-header-label {display:none}
+.app-shell .topbar .compact-help-icon {display:block}
+.app-shell .topbar .pose-help-menu summary.momo-header-button {display:grid;place-items:center}
+.app-shell .topbar .top-actions :is(.text-button,.icon-button,.momo-header-button,button[data-momo-ui]){
+  color:var(--ui-header-muted);border:none;background:transparent;border-radius:var(--ui-control-radius);box-shadow:none;font-size:13px
+}
+.app-shell .topbar .top-actions :is(.text-button,.icon-button,.momo-header-button,button[data-momo-ui]):is(:hover:enabled,[aria-expanded=true]){
+  background:var(--raised);color:var(--text)
+}
+.app-shell .topbar .top-actions .text-button,.app-shell .topbar .momo-header-button {justify-content:center;height:32px;width:32px;padding:0}
+.app-shell .primary-button,.app-shell .story-footer button {border-radius:var(--ui-control-radius)}
+.app-shell .topbar .primary-button {font-size:13px}
+.app-shell .studio-nav button {color:var(--ui-header-text)}
+.app-shell .studio-nav button[aria-pressed=true] {background:transparent;color:var(--ui-accent-text)}
+:root[data-pose-custom-colors~=navigation] .studio-nav button[aria-pressed=true] {color:var(--ui-header-navigation)}
+.app-shell .studio-nav button[aria-pressed=true]::after {height:2px;left:18%;right:18%;background:currentColor}
+.app-shell .studio-nav button:hover {background:var(--ui-hover);color:var(--text)}
+@media (min-width:901px){
+  .app-shell .topbar {padding-inline:var(--tool-pad);gap:clamp(7px,1.2vw,18px)}
+  .app-shell .topbar .project-meta {flex:0 1 158px;padding-left:12px;border-left:1px solid var(--border)}
+  .app-shell .topbar .project-meta input {max-width:calc(100% - 18px)}
+  .app-shell .topbar .top-actions {gap:3px}
+  .app-shell .topbar .history-actions {padding-right:10px;margin-right:5px}
+  .app-shell .topbar .top-actions button[data-momo-ui] {padding:0 7px}
+  .app-shell .topbar .top-actions .primary-button span {display:inline}
+}
+@media (min-width:901px) and (max-width:1140px) {
+  .app-shell .topbar {height:50px;gap:6px;padding-inline:9px}
+  .app-shell .topbar .project-meta {flex-basis:114px;padding-left:5px}
+  .app-shell .topbar .top-actions .text-button,.app-shell .topbar .top-actions .icon-button,.app-shell .topbar .momo-header-button {width:28px;padding:0}
+  .app-shell .topbar .top-actions button[data-momo-ui] {padding-inline:4px;font-size:12px}
+  .app-shell .topbar .history-actions {margin-right:0;padding-right:2px}
+  .app-shell .topbar .top-actions .primary-button {padding-inline:10px;height:32px}
+  .app-shell .studio-nav button {padding-inline:7px}
+}
+@media (min-width:1000px) and (max-width:1240px) { .app-shell .topbar .brand>span {display:inline} }
+@media (max-width:720px){
+  .app-shell .topbar .top-actions .history-actions {order:0}
+  .app-shell .topbar .top-actions button[data-momo-ui] {font-size:12px;padding-inline:5px}
+  .app-shell .topbar .project-meta input {max-width:min(35vw,180px)}
+  .app-shell .topbar .project-meta {margin-right:145px}
+  .app-shell .topbar .top-actions .primary-button {width:auto;padding-inline:9px}
+  .app-shell .topbar .top-actions .primary-button span {display:inline}
+}
+@media (max-width:380px){.app-shell .topbar .top-actions .primary-button span {display:none}}
+
+/* Single-pane headers fold into a draggable grip. Keep the standard tabs in stacks and floats. */
+.app-shell .pose-workbench {padding:0}
+.app-shell .pose-workbench .dock-stack {border:0;border-radius:0;background:var(--ui-panel)}
+.app-shell .pose-workbench .dock-stack-header {background:var(--ui-panel);border-bottom:1px solid var(--border)}
+.app-shell .pose-workbench .dock-splitter {background:var(--ground)}
+.app-shell .pose-workbench .dock-splitter:is(:hover,:focus-visible){background:var(--ui-selection-line)}
+.app-shell .pose-workbench .dock-branch>.dock-stack {position:relative}
+.app-shell .pose-workbench .dock-branch>.dock-stack:has(>.dock-stack-header .dock-tab:only-child)>.dock-stack-header {
+  position:absolute;inset:0 auto auto 50%;transform:translateX(-50%);height:9px;min-height:0;
+  width:54px;border:none;border-radius:0 0 5px 5px;background:transparent;z-index:8;overflow:hidden
+}
+.app-shell .pose-workbench .dock-branch>.dock-stack>.dock-stack-header:has(.dock-tab:only-child):not(:hover,:focus-within) {
+  opacity:.58
+}
+.pose-workbench .dock-branch>.dock-stack>.dock-stack-header:has(.dock-tab:only-child):not(:hover,:focus-within) .dock-tab {
+  font-size:0;min-height:9px;height:9px;width:54px;min-width:0;margin:0;padding:0;border:none;
+  background:linear-gradient(var(--control),var(--control)) center 3px/34px 2px no-repeat
+}
+.pose-workbench .dock-branch>.dock-stack>.dock-stack-header:has(.dock-tab:only-child):not(:hover,:focus-within) .dock-tabs {
+  padding:0;margin:0;overflow:hidden
+}
+.pose-workbench .dock-branch>.dock-stack>.dock-stack-header:has(.dock-tab:only-child):not(:hover,:focus-within) .dock-stack-actions {width:0;padding:0;overflow:hidden}
+.app-shell .pose-workbench .dock-branch>.dock-stack:has(>.dock-stack-header .dock-tab:only-child)>.dock-stack-header:is(:hover,:focus-within){
+  height:var(--ui-tab-height);width:auto;min-width:max-content;padding:0 6px;background:var(--ui-surface);
+  border:1px solid var(--control);border-top:0;box-shadow:0 3px 8px var(--ui-shadow)
+}
+.app-shell .pose-workbench-panel>:is(.preset-panel,.inspector-panel,.views-strip),
+:root[data-appearance-theme] .app-shell :is(.stage-toolbar,.inspector-tabs,.inspector-title) {background:var(--ui-panel)}
+.app-shell .pose-workbench .stage-toolbar {padding:6px var(--tool-pad);min-height:48px}
+.app-shell .stage-toolbar .tool-divider {background:var(--border)}
+:root[data-appearance-theme] .app-shell .display-switch {background:var(--ui-inset);padding:3px;gap:1px}
+.app-shell .display-switch button {font-size:12px;color:var(--muted);padding:6px 9px}
+:root[data-appearance-theme] .app-shell :is(.display-switch button.selected,.icon-button.active) {
+  background:var(--ui-selection-surface);color:var(--ui-selection)
+}
+.app-shell .stage-footnote>span:first-child {max-width:65%;overflow-wrap:anywhere;max-height:6em;overflow:hidden}
+.app-shell .pose-workbench-panel :is(.actor-card,.number-field,.part-select,.preset-scope-select select,.studio-section select,.studio-section input,.studio-action) {
+  border-color:var(--border);background-color:var(--surface);color:var(--text)
+}
+.app-shell .pose-workbench-panel .actor-card[data-selected=true] {background:var(--ui-selection-surface);border-color:var(--ui-selection-line)}
+.app-shell .pose-workbench-panel .number-field input {color:var(--text);font-size:12px}
+.app-shell .pose-workbench-panel .part-select select {color:var(--text)}
+.app-shell .pose-workbench-panel :is(.inspector-panel,.preset-scroll,.story-settings,.story-strip) {scrollbar-color:var(--control) transparent}
+.app-shell .inspector-panel .field-help,.app-shell .coordinate-label,.app-shell .setting-row {font-size:12px}
+.app-shell .pose-workbench-panel .studio-section .studio-action.primary {background:var(--ui-accent);color:var(--ui-on-accent)}
+.app-shell .pose-workbench-panel .studio-section .studio-action.primary:enabled:hover {background:var(--ui-accent-hover)}
+.app-shell .statusbar {border-top:1px solid var(--border)}
+.app-shell[data-workspace=story] .statusbar {position:absolute;z-index:11;bottom:12px;left:12px;border:0;border-radius:6px;max-width:calc(100% - 24px)}
+.app-shell[data-workspace=story] .statusbar>span {display:none}
+.app-shell[data-workspace=story] .statusbar:not(:has(.toast)) {display:none}
+.app-shell[data-workspace=story] .statusbar:has(.toast) {background:var(--surface);box-shadow:0 2px 10px var(--ui-shadow)}

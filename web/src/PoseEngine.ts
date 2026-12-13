@@ -374,6 +374,34 @@ export class PoseEngine {
     return snapshotModelExport({name:this.name,actors:slots.map(a=>({id:a.id,name:a.name,rig:a.state.rigDefinition,appearance:a.state.appearance?.name,model:a.state.model})),props:options.scope==='scene'?this.propLayer:undefined},options);
   }
   selectedThumbnail(){const actors=[...(this.actors?.values()??[])],visibility=actors.map(a=>({a,visible:a.visible})),center=this.center.clone(),span=this.span,propsVisible=this.propLayer?.visible;try{actors.forEach(a=>{a.visible=a.id===this.activeActorId;});if(this.propLayer)this.propLayer.visible=false;this.fit(false,true);return this.renderImage(DEFAULT_VIEWS[1],112,136,'surface').toDataURL('image/webp',.8);}finally{visibility.forEach(({a,visible})=>{a.visible=visible;});if(this.propLayer&&propsVisible!==undefined)this.propLayer.visible=propsVisible;this.center.copy(center);this.span=span;}}
+  /** Small, isolated cast portraits. Keep the shot camera, export bounds and visibility intact. */
+  actorPortraits(){
+    const portraits=new Map<string,string>();
+    if(!this.ready||this.sceneLoad||this.disposed)return portraits;
+    this.stashActor();
+    const actors=[...(this.actors?.values()??[])],visible=actors.map(a=>a.visible),props=this.propLayer?.visible;
+    try{
+      if(this.propLayer)this.propLayer.visible=false;
+      for(const actor of actors){
+        const {model,bones,rigDefinition:rig}=actor.state;
+        const anchor=rig.portrait?.joint??rig.drawingGuides?.head;
+        if(!anchor||!bones[anchor])continue;
+        actors.forEach(a=>{a.visible=a===actor;});
+        const half=(rig.portrait?.span??.5)/2;
+        const camera=new THREE.OrthographicCamera(-half,half,half,-half,.01,10);
+        const head=bones[anchor].getWorldPosition(new V());
+        camera.position.set(-1.5,.35,2.2).applyQuaternion(model.quaternion).add(head);
+        camera.lookAt(head);
+        camera.updateMatrixWorld();
+        const image=this.renderImage(DEFAULT_VIEWS[0],80,80,'surface',true,camera);
+        portraits.set(actor.id,image.toDataURL('image/webp',.83));
+      }
+      return portraits;
+    }finally{
+      actors.forEach((a,i)=>{a.visible=visible[i];});
+      if(this.propLayer&&props!==undefined)this.propLayer.visible=props;
+    }
+  }
   presetThumbnails(){
     const before=this.snapshot(),actors=this.actors,info=this.onInfo,commit=this.onCommit,center=this.center.clone(),span=this.span,camera=structuredClone(this.cameraState),visibility=[...(actors?.values()??[])].filter(a=>a.id!==this.activeActorId).flatMap(a=>[a.state.model,a.state.helpers,a.state.boneDisplay].map(object=>({object,visible:object.visible}))),result:Record<string,string>={};
     this.actors=undefined;this.onInfo=()=>{};this.onCommit=()=>{};visibility.forEach(v=>{v.object.visible=false;});

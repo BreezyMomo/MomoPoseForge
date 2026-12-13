@@ -56,6 +56,31 @@ describe('小狐狸静态预设的角色隔离',()=>{
 });
 
 describe('场景 GLB 导出范围与隔离',()=>{
+  it('分镜角色头像按实例隔离，不修改隐藏、锁定、选中角色和共享场景，渲染失败也恢复',async()=>{
+    const e=fixture();
+    await e.duplicateActor();
+    await e.addActor(FOX_RIG);
+    const ids=e.actorList().map(a=>a.id);
+    e.changeActor(ids[0],{visible:false});
+    e.changeActor(ids[1],{locked:true});
+    e.addProp('table');
+    const before=e.sceneSnapshot();
+    vi.mocked(e.onCommit).mockClear();
+    e.renderImage=vi.fn(()=>{
+      const visible=e.actorList().filter(a=>a.visible);
+      expect(visible).toHaveLength(1);
+      expect(e.propLayer?.visible).toBe(false);
+      return {toDataURL:()=>visible[0].id} as unknown as HTMLCanvasElement;
+    });
+    expect([...e.actorPortraits()]).toEqual(ids.map(id=>[id,id]));
+    expect(e.sceneSnapshot()).toEqual(before);
+    expect(e.propLayer?.visible).toBe(true);
+    e.renderImage=vi.fn(()=>{throw new Error('render failure');});
+    expect(()=>e.actorPortraits()).toThrow('render failure');
+    expect(e.sceneSnapshot()).toEqual(before);
+    expect(e.propLayer?.visible).toBe(true);
+    expect(e.onCommit).not.toHaveBeenCalled();
+  });
   it('八个同骨架与混合实例在保存恢复后独立导出；隐藏角色不参与，锁定角色保留',async()=>{
     const e=fixture();await e.duplicateActor();await e.addActor(FOX_RIG);await e.addActor(FOX_RIG);await e.addActor(YBOT_RIG);await e.addActor(BODYCHAN_RIG);await e.addActor(BODYKUN_RIG);await e.addActor(XBOT_RIG);
     const ids=e.actorList().map(a=>a.id);e.changeActor(ids[0],{visible:false});e.changeActor(ids[1],{locked:true});const prop=e.addProp('box'),hidden=e.addProp('chair');e.changeProp(hidden,{visible:false});

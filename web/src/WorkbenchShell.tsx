@@ -12,7 +12,7 @@ import '@momo/workbench/react.css';
 import '@momo/workbench/tabs.css';
 
 type PanelId=typeof POSE_WORKBENCH_PANELS[number]['id'];
-export function WorkbenchShell({panels,menuHost,managerRef,onMessage,focused}:{panels:Record<PanelId,ReactNode>;menuHost:RefObject<HTMLDivElement|null>;managerRef:RefObject<DockWorkspace|null>;onMessage:(message:string)=>void;focused:boolean}){
+export function WorkbenchShell({panels,menuHost,managerRef,onMessage,focused,story}:{panels:Record<PanelId,ReactNode>;menuHost:RefObject<HTMLDivElement|null>;managerRef:RefObject<DockWorkspace|null>;onMessage:(message:string)=>void;focused:boolean;story:boolean}){
   const [compact,setCompact]=useState(()=>window.matchMedia('(max-width:900px)').matches);
   useLayoutEffect(()=>{
     const width=window.matchMedia('(max-width:900px)');
@@ -34,6 +34,12 @@ export function WorkbenchShell({panels,menuHost,managerRef,onMessage,focused}:{p
     managerRef.current=manager;
     return()=>{managerRef.current=null;manager.dispose();};
   },[containers,menuHost,managerRef,compact]);
+  useLayoutEffect(()=>{
+    const manager=managerRef.current;
+    if(story&&compact&&manager?.active('viewport')&&!manager.active('views')){
+      manager.control([{action:'preset',preset:'views'}]);
+    }
+  },[story,compact,managerRef]);
   useLayoutEffect(()=>{
     if(!focused||!focusHost.current)return;
     // Reparent the stable portal, keeping the renderer, camera and saved layout intact.

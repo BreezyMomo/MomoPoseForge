@@ -1,5 +1,5 @@
 import {t,useLanguage,language} from './workbenchState';
-import {Clapperboard,Minimize2,PanelRight,Scan,PanelsTopLeft} from 'lucide-react';
+import {Captions,Clapperboard,Grid3X3,Save,Video,Minimize2,PanelRight,Scan,PanelsTopLeft} from 'lucide-react';
 import {EnvironmentPanel} from './EnvironmentPanel';
 import {AnimationButton,BatchPanel,type RunBatch} from './BatchPanel';
 import {TimelineRenderer} from './TimelineRenderer';
@@ -14,7 +14,7 @@ import {HelpMenu} from './HelpMenu';
 import {ModelExportPanel} from './ModelExportPanel';
 import type {DockWorkspace} from '@momo/workbench/dock';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ElementType } from 'react';
-import { ArrowDownToLine, ArrowLeftRight, ArrowUpRight, Bone, Box, Camera, Check, ChevronDown, ChevronRight, Download, Expand, FolderOpen, Grid2X2, Hand, ImagePlus, Layers2, LoaderCircle, LockKeyhole, Maximize, MousePointer2, Move3D, Plus, Pencil, Rotate3D, RotateCcw, Search, Settings2, Undo2, Redo2, UnlockKeyhole, X } from 'lucide-react';
+import { ArrowLeftRight, ArrowUpRight, Bone, Box, Camera, Check, ChevronDown, ChevronRight, Download, Expand, FolderOpen, Grid2X2, Hand, ImagePlus, Layers2, LoaderCircle, LockKeyhole, Maximize, MousePointer2, Move3D, Plus, Pencil, Rotate3D, RotateCcw, Search, Undo2, Redo2, UnlockKeyhole, X } from 'lucide-react';
 import { PoseEngine,type SceneLoadOptions } from './PoseEngine';
 import {sitePath,manualPath} from './sitePaths';
 import {PRESET_SCOPES,type PresetScope} from './presetScopes';
@@ -84,6 +84,7 @@ export default function App(){
   const [player,setPlayer]=useState<{board:Storyboard;initial:number}|null>(null);
   const batchAbort=useRef<AbortController|null>(null);
   useEffect(()=>()=>batchAbort.current?.abort(),[]);
+  const [captions,setCaptions]=useState(true);
   const [workspace,setWorkspace]=useState<Workspace>('motion');
   const initializedRef=useRef(false);
   const exportDialog=useRef<HTMLDialogElement>(null),helpDialog=useRef<HTMLDialogElement>(null),cameraDialog=useRef<HTMLDialogElement>(null),exportAbort=useRef<AbortController|null>(null);
@@ -365,7 +366,7 @@ export default function App(){
     setWorkspace(task);
     setInspectorTab(task==='actors'?'character':task==='scene'?'props':'pose');
     setRightOpen(true);setLeftOpen(false);
-    revealPanel('inspector');
+    revealPanel(task==='story'&&window.matchMedia('(max-width:900px)').matches?'views':'inspector');
   };
   const quickPNG=async(lineart:boolean)=>{
     const engine=engineRef.current;
@@ -394,21 +395,31 @@ export default function App(){
     finally{setExporting(false);}
   };
 
+  const viewLabel=<div className="view-label"><h1>{view==='free'?t('pose.free'):current?.views.find(v=>v.id===view)?.name??t('pose.free')}</h1><div className="view-projection-switch" role="group" aria-label={t('pose.mainProjection')}>{(['orthographic','perspective'] as const).map(p=><button key={p} disabled={camera.locked||!info.ready} aria-pressed={camera.active.projection===p} onClick={()=>engineRef.current?.setProjection(p)}>{t(p==='perspective'?'pose.perspective':'pose.orthographic')}</button>)}</div>{(camera.locked||info.navigating)&&<small>{camera.locked?t('pose.locked'):'WASD / QE'}</small>}</div>;
+  const viewActions=<div className="viewport-actions">{info.handDetail&&<IconButton icon={Maximize} label={t('pose.fullBody')} text={t('pose.fullBody')} onClick={()=>engineRef.current?.focus()}/>}<IconButton icon={ImagePlus} label={t('pose.reference')} disabled={!info.ready} active={inspectorTab==='reference'} onClick={()=>{go('scene');if(!previewing)setInspectorTab('reference');}}/><IconButton icon={camera.locked?LockKeyhole:UnlockKeyhole} label={t(camera.locked?'pose.unlockCamera':'pose.lockCamera')} active={camera.locked} disabled={!info.ready} onClick={()=>engineRef.current?.setCameraLock(!camera.locked)}/><IconButton icon={Camera} label={t('pose.camera')} disabled={!info.ready} onClick={()=>setCameraOpen(true)}/><IconButton icon={Maximize} label={t('pose.focusShortcut')} disabled={camera.locked} onClick={()=>engineRef.current?.focus()}/>{!clean&&<IconButton icon={Grid2X2} label={display==='lineart'?t('pose.lineartBackground'):t('pose.grid')} disabled={display==='lineart'} active={grid&&display!=='lineart'} onClick={()=>setGrid(!grid)}/>} <IconButton icon={Expand} label={t('pose.freeView')} disabled={camera.locked} active={view==='free'} onClick={()=>chooseView('free')}/></div>;
+  const frame=workspace==='story'&&storyProps?storyProps.board.frames[storyProps.board.active]:null;
+  const actorIndex=info.actors?.findIndex(a=>a.id===info.activeActor)??-1;
+  const actor=info.actors?.[actorIndex];
+  const part=info.actorTransform?'':activePartName(info.selected);
+  const selectedLabel=actor&&(info.actorTransform||(info.actors?.length??0)>1)
+    ?[String(actorIndex+1).padStart(2,'0'),actor.name,part].filter(Boolean).join(' · '):part;
+  const gcd=(a:number,b:number):number=>b?gcd(b,a%b):a;
+  const divisor=gcd(camera.output.width,camera.output.height);
   return <div className="app-shell" data-workspace={workspace} data-focused={focused} data-momo-motion="">
     <header className="topbar">
-      <a className="brand" href={sitePath("/")} aria-label={t('pose.home')}><svg className="brand-mark" width="26" height="28" viewBox="0 0 26 28" fill="none"><path d="M3 23V8L13 17L23 8V23M13 17V26" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><circle cx="13" cy="4" r="2.5" fill="currentColor"/></svg><span>Momo<span className="brand-light">PoseForge</span></span></a>
-      <div className="project-meta"><ChevronRight size={14}/><input aria-label={t('pose.name')} disabled={previewing||characterBusy} value={projectName} maxLength={80} onChange={e=>setProjectName(e.target.value)} onBlur={()=>{
+      <a className="brand" href={sitePath("/")} aria-label={t('pose.home')}><svg className="brand-mark" width="22" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7.5 12 10l7-2.5M12 10v5l-3.5 6M12 15l3.5 6" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"/><circle cx="12" cy="4" r="2.3" fill="currentColor"/></svg><span>Momo <span className="brand-light">PoseForge</span></span></a>
+      <label className="project-meta"><input aria-label={t('pose.name')} disabled={previewing||characterBusy} value={projectName} maxLength={80} onChange={e=>setProjectName(e.target.value)} onBlur={()=>{
         const engine=engineRef.current;
         if(!engine)return;
         const name=projectName.trim();
         if(name&&engine.name!==name){engine.name=name;engine.commit();}
         else setProjectName(engine.name);
-      }} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/></div>
+      }} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/><Pencil size={12}/><span className={'status-dot'+(saveStatus==='pose.saveFailed'?' failed':'')} title={t(saveStatus)} aria-label={t(saveStatus)}/></label>
       <StudioNav active={workspace} change={go}/>
       <div className="top-actions"><div className="workbench-menu-host" ref={workbenchMenu}/><WorkbenchPreferences/><HelpMenu onQuickGuide={()=>setHelpOpen(true)}/>
         <div className="history-actions"><IconButton icon={Undo2} label={t('pose.undo')} disabled={previewing||characterBusy||switching||!session.canUndo} onClick={undo}/><IconButton icon={Redo2} label={t('pose.redo')} disabled={previewing||characterBusy||switching||!session.canRedo} onClick={redo}/></div>
         <button className="text-button open-project" title={t('pose.open')} aria-label={t('pose.open')} disabled={!info.ready||busy} onClick={()=>fileInput.current?.click()}><FolderOpen size={16}/><span>{t('pose.open')}</span></button>
-        <button className="text-button save-project" title={t('pose.save')} aria-label={t('pose.save')} disabled={disabled} onClick={()=>{if(session.story)thumbnail();setSaveOpen(true);}}><ArrowDownToLine size={16}/><span>{t('pose.save')}</span></button>
+        <button className="text-button save-project" title={t('pose.save')} aria-label={t('pose.save')} disabled={disabled} onClick={()=>{if(session.story)thumbnail();setSaveOpen(true);}}><Save size={16}/><span>{t('pose.save')}</span></button>
         <button className="primary-button momo-button" data-variant="primary" title={t('pose.export')} aria-label={t('pose.export')} disabled={disabled} onClick={()=>setExportOpen(true)}><Download size={16}/><span>{t('pose.export')}</span></button>
       </div>
       <input ref={fileInput} className="visually-hidden" type="file" accept=".poseforge,.json,application/json" onChange={e=>{const f=e.target.files?.[0];if(f)void importFile(f);e.target.value='';}}/>
@@ -417,10 +428,10 @@ export default function App(){
     <div className="mobile-tools">
       <button onClick={showStage}><PanelsTopLeft size={16}/>{t('pose.backToStage')}</button>
       <button onClick={()=>openLibrary(tab)}><Layers2 size={16}/>{t('pose.panel.presets')}</button>
-      <button onClick={()=>revealPanel('views')}><Clapperboard size={16}/>{t('pose.panel.cameras')}</button>
+      <button onClick={()=>revealPanel('views')}><Clapperboard size={16}/>{t(workspace==='story'?'pose.shots':'pose.panel.cameras')}</button>
       <button onClick={()=>revealPanel('inspector')}><PanelRight size={16}/>{t('pose.panel.inspector')}</button>
     </div>
-    <WorkbenchShell focused={focused} managerRef={workbenchManager} menuHost={workbenchMenu} onMessage={notify} panels={{
+    <WorkbenchShell focused={focused} story={workspace==='story'} managerRef={workbenchManager} menuHost={workbenchMenu} onMessage={notify} panels={{
       presets: <aside className={`preset-panel ${leftOpen?'mobile-open':''}`} aria-label={t('pose.presetLibrary')}>
         <div className="panel-heading"><h2>{t('pose.panel.presets')}</h2><span>{rigName(activeRig)}</span></div>
         <div className="panel-tabs"><button className={tab==='presets'?'selected':''} onClick={()=>setTab('presets')}>{t('pose.presets')}</button><button className={tab==='saved'?'selected':''} onClick={()=>setTab('saved')}>{t('pose.saved')}{saved.length>0&&<span>{saved.length}</span>}</button><button className={tab==='motions'?'selected':''} onClick={()=>setTab('motions')}>{t('pose.motions')}</button></div>
@@ -435,31 +446,57 @@ export default function App(){
       viewport: <main className="stage-column">
         <div className="stage-toolbar">
           <div className="tool-group"><IconButton icon={Move3D} label={t('pose.moveShortcut')} text={t('pose.move')} disabled={previewing||characterBusy||info.actorEditable===false||!engineRef.current?.canTranslate(info.selected)} active={mode==='translate'} onClick={()=>changeMode('translate')}/><IconButton icon={Rotate3D} label={t('pose.rotateShortcut')} text={t('pose.rotate')} disabled={previewing||characterBusy||info.actorEditable===false||![0,1,2].some(axis=>engineRef.current?.canRotateAxis(axis))} active={mode==='rotate'} onClick={()=>changeMode('rotate')}/><span className="tool-divider"/><button className="space-button" onClick={()=>{const s=space==='world'?'local':'world';setSpace(s);engineRef.current?.setSpace(s);}}>{space==='world'?t('pose.world'):t('pose.local')}<ChevronDown size={12}/></button></div><div className="tool-group"><button className="toolbar-label" disabled={previewing||characterBusy||info.actorEditable===false||!activeRig.capabilities.mirror} onClick={()=>engineRef.current?.mirror()} title={t('pose.mirrorTitle')}><ArrowLeftRight size={16}/><span>{t('pose.mirror')}</span></button><IconButton icon={RotateCcw} label={t('pose.neutral')} disabled={previewing||characterBusy||info.actorEditable===false} onClick={()=>choosePreset('neutral','all')}/><span className="tool-divider"/><div className="display-switch"><button aria-label={t('pose.surfaceDisplay')} aria-pressed={display==='surface'} className={display==='surface'?'selected':''} onClick={()=>{setDisplay('surface');engineRef.current?.setDisplay('surface');}}><Box size={14}/><span>{t('pose.surface')}</span></button><button aria-label={t('pose.lineartDisplay')} aria-pressed={display==='lineart'} className={display==='lineart'?'selected':''} onClick={()=>{setDisplay('lineart');engineRef.current?.setDisplay('lineart');}}><Pencil size={14}/><span>{t('pose.lineart')}</span></button><button aria-label={t('pose.skeletonDisplay')} aria-pressed={display==='skeleton'} className={display==='skeleton'?'selected':''} onClick={()=>{setDisplay('skeleton');engineRef.current?.setDisplay('skeleton');}}><Bone size={14}/><span>{t('pose.skeleton')}</span></button></div></div>
-          {framed&&storyProps&&<div className="studio-shot-label"><Clapperboard size={14}/><strong>{session.story||workspace==='story'?storyProps.board.frames[storyProps.board.active].title:t('pose.currentView')}</strong><span>{camera.output.width} × {camera.output.height}</span></div>}
+          {frame&&<>
+            <details className="camera-view-menu" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))event.currentTarget.open=false;}}
+              onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();}}}>
+              <summary aria-label={t('pose.cameraOptions')} title={t('pose.cameraOptions')}>
+                <Video size={16}/><span>{t('pose.cameraView')}</span><ChevronDown size={13}/>
+              </summary>
+              <div>{viewLabel}{viewActions}</div>
+            </details>
+            <div className="story-viewport-tools">
+              <button className="aspect-button" onClick={()=>setCameraOpen(true)}
+                title={t('pose.camera')+' · '+camera.output.width+' × '+camera.output.height}>
+                {camera.output.width/divisor}:{camera.output.height/divisor}
+              </button>
+              <IconButton icon={Grid3X3} label={t('pose.thirds')} active={thirds} onClick={()=>setThirds(!thirds)}/>
+              <IconButton icon={Captions} label={t('pose.shotCaption')} active={captions} onClick={()=>setCaptions(!captions)}/>
+              <IconButton icon={Scan} label={t('pose.cleanView')} disabled={!info.ready} onClick={()=>setFocused(true)}/>
+            </div>
+          </>}
+          {workspace==='assets'&&storyProps&&<div className="studio-shot-label"><Clapperboard size={14}/><strong>{session.story?storyProps.board.frames[storyProps.board.active].title:t('pose.currentView')}</strong><span>{camera.output.width} × {camera.output.height}</span></div>}
         </div>
         <div className={`stage-wrap${display==='lineart'?' lineart-stage':''}`} data-framed={framed&&!focused}
           style={{'--output-aspect':camera.output.width/camera.output.height} as CSSProperties}>
           <div ref={viewport} className="viewport"/>
-          {!focused&&(framed||thirds)&&<div className="studio-frame" aria-hidden="true">{thirds&&<div className="studio-thirds"/>}</div>}
-          <button className="studio-focus-button" data-exit-focus={focused||undefined} disabled={!info.ready}
+          {!focused&&(framed||thirds)&&<div className="studio-frame" aria-hidden="true">
+            {thirds&&<div className="studio-thirds"/>}
+            {frame&&captions&&(frame.dialogue||frame.narration)&&<div className="shot-subtitles">
+              {frame.narration&&<em>{frame.narration}</em>}{frame.dialogue&&<span>{frame.dialogue}</span>}
+            </div>}
+          </div>}
+          {frame&&!focused&&storyProps&&<div className="shot-badge">
+            <span/>{String(storyProps.board.active+1).padStart(2,'0')}<i>/</i><strong>{frame.title}</strong>
+          </div>}
+          {(!frame||focused)&&<button className="studio-focus-button" data-exit-focus={focused||undefined} disabled={!info.ready}
             aria-label={t(focused?'pose.exitCleanView':'pose.cleanView')} title={t(focused?'pose.exitCleanView':'pose.focusPreview')} onClick={()=>setFocused(!focused)}>
             {focused?<><Minimize2 size={16}/>{t('pose.exitCleanView')} · Esc</>:<Scan size={17}/>}
-          </button>
+          </button>}
           {!framed&&info.ready&&info.referenceImage&&engineRef.current&&<ReferenceLayer engine={engineRef.current} image={info.referenceImage} onStatus={referenceStatus}/>}
           {!info.ready&&<div className="loading-state">{error?<><p>{error}</p><button onClick={()=>location.reload()}>{t('pose.reload')}</button></>:<><LoaderCircle className="spin" size={25}/><p>{t('pose.loading')}</p><span>{t('pose.loadingHelp')}</span></>}</div>}
-          <div className="view-label"><h1>{view==='free'?t('pose.free'):current?.views.find(v=>v.id===view)?.name??'自由视角'}</h1><div className="view-projection-switch" role="group" aria-label={t('pose.mainProjection')}>{(['orthographic','perspective'] as const).map(p=><button key={p} disabled={camera.locked||!info.ready} aria-pressed={camera.active.projection===p} onClick={()=>engineRef.current?.setProjection(p)}>{t(p==='perspective'?'pose.perspective':'pose.orthographic')}</button>)}</div>{(camera.locked||info.navigating)&&<small>{camera.locked?t('pose.locked'):'WASD / QE'}</small>}</div>
+          {workspace!=='story'&&viewLabel}
           {display==='lineart'&&<div className="lineart-settings"><label><span>{t('pose.lineWidth')}</span><input aria-label={t('pose.lineWidth')} type="range" min="0.5" max="3" step="0.25" value={camera.lineArt?.lineWidth??1.25} onChange={e=>engineRef.current?.setLineWidth(Number(e.target.value))}/><output>{camera.lineArt?.lineWidth??1.25}</output></label><label><input type="checkbox" role="switch" aria-label={t('pose.constructionGuides')} disabled={!engineRef.current?.hasDrawingGuideActors()} checked={!!camera.lineArt?.constructionGuides} onChange={e=>engineRef.current?.setConstructionGuides(e.target.checked)}/>{t('pose.constructionGuides')}</label></div>}
-          <div className="viewport-actions">{info.handDetail&&<IconButton icon={Maximize} label={t('pose.fullBody')} text={t('pose.fullBody')} onClick={()=>engineRef.current?.focus()}/>}<IconButton icon={ImagePlus} label={t('pose.reference')} disabled={!info.ready} active={inspectorTab==='reference'} onClick={()=>{go('scene');if(!previewing)setInspectorTab('reference');}}/><IconButton icon={camera.locked?LockKeyhole:UnlockKeyhole} label={camera.locked?'解除观察相机锁定':t('pose.lockCamera')} active={camera.locked} disabled={!info.ready} onClick={()=>engineRef.current?.setCameraLock(!camera.locked)}/><IconButton icon={Camera} label={t('pose.camera')} disabled={!info.ready} onClick={()=>setCameraOpen(true)}/><IconButton icon={Maximize} label={t('pose.focusShortcut')} disabled={camera.locked} onClick={()=>engineRef.current?.focus()}/>{!clean&&<IconButton icon={Grid2X2} label={display==='lineart'?t('pose.lineartBackground'):t('pose.grid')} disabled={display==='lineart'} active={grid&&display!=='lineart'} onClick={()=>setGrid(!grid)}/>} <IconButton icon={Expand} label={t('pose.freeView')} disabled={camera.locked} active={view==='free'} onClick={()=>chooseView('free')}/></div>
+          {workspace!=='story'&&viewActions}
           <div className="axis-widget" aria-label={t('pose.axes')}><svg viewBox="0 0 72 72" width="66" height="66"><path d="M36 37L36 10M36 37L62 49M36 37L13 55" stroke="#7c8381" strokeWidth="1.3"/><circle cx="36" cy="37" r="3" fill="#c2c6c3"/><text x="32" y="8" fill="#c2c6c3">Y</text><text x="63" y="55" fill="#c2c6c3">X</text><text x="5" y="65" fill="#c2c6c3">Z</text></svg></div>
           {!clean&&info.ready&&!previewing&&!info.actorTransform&&info.actorEditable!==false&&<div className="control-point-legend" aria-label={t('pose.controlPointLegend')}>{(['move','rotate',...(activeRig.capabilities.pins?['fixed']:[])] as ControlPointKind[]).map(kind=><span key={kind}><i className="control-point-swatch" style={{backgroundColor:CONTROL_POINT_COLORS[kind]}}/>{t(CONTROL_POINT_LABELS[kind])}</span>)}</div>}
-          <div className="stage-footnote"><span><MousePointer2 size={12}/>{info.navigating?t('pose.flying'):`${info.actorTransform?(info.actors?.find(a=>a.id===info.activeActor)?.name??activePartName(info.selected)):activePartName(info.selected)} · ${activeSymmetry||t('pose.selectedControl')}`}</span><span>{t('pose.navigationHint')}</span></div>
+          <div className="stage-footnote"><span><MousePointer2 size={12}/>{info.navigating?t('pose.flying'):`${selectedLabel} · ${activeSymmetry||t('pose.selectedControl')}`}</span><span>{t('pose.navigationHint')}</span></div>
           {(info.warning||info.framingWarning)&&<div className="constraint-warning" role="status">{info.warning||`${info.framingWarning} · 可在相机面板重新适配`}</div>}
         </div>
 
       </main>,
-      views: workspace==='story'&&storyProps?<StoryStrip {...storyProps}/>:<FiveViews engine={engineRef.current} ready={info.ready} slots={current?.views??DEFAULT_VIEWS} settings={camera} view={view} onChoose={chooseView} onCamera={()=>setCameraOpen(true)} onNotify={notify}/>,
+      views: workspace==='story'&&storyProps?<StoryStrip {...storyProps} play={play}/>:<FiveViews engine={engineRef.current} ready={info.ready} slots={current?.views??DEFAULT_VIEWS} settings={camera} view={view} onChoose={chooseView} onCamera={()=>setCameraOpen(true)} onNotify={notify}/>,
       inspector: <aside key={workspace} className={`inspector-panel ${rightOpen?'mobile-open':''}`} aria-label={t('pose.workspace.'+workspace)}>
-        {workspace==='story'?storyProps&&<StoryTools {...storyProps}
+        {workspace==='story'?storyProps&&<StoryTools {...storyProps} engine={engineRef.current}
           animation={<AnimationButton board={storyProps.board} disabled={disabled} run={runBatch} notify={notify}/>}
           annotate={annotate} play={play} sheet={storySheet} edit={()=>go('motion')} save={()=>{thumbnail();setSaveOpen(true);}}/>:
           workspace==='assets'?<>

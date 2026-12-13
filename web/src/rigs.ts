@@ -18,6 +18,7 @@ export type RigDefinition={
   calibration?:{version:number;legacyVersions?:readonly number[];legacyPositions:Readonly<Record<string,Vec3>>;chains:readonly string[]};
   bendControls?:Readonly<Record<string,Vec3>>;
   drawingGuides?:{head:string;pelvis:string;chest:string;leftShoulder:string;rightShoulder:string};
+  portrait?:{joint:string;span:number};
   jointControls?:readonly RigJointControl[];
   attribution?:{authors:string;source:string;licenseUrl:string;changes:string};
   chains:Readonly<Record<string,readonly string[]>>;

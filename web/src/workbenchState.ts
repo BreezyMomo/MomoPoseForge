@@ -18,3 +18,12 @@ if(typeof document!=='undefined'){
 
 export const APPEARANCE_KEY='momo-pose-forge:appearance:v1';
 export const appearance=createAppearance({storage,root:typeof document==='undefined'?undefined:document.documentElement,storageKey:APPEARANCE_KEY});
+if(typeof document!=='undefined'){
+  // Product defaults must yield to individual workbench colour overrides, including live previews.
+  const update=()=>{
+    const {colors}=appearance.get();
+    document.documentElement.dataset.poseCustomColors=Object.keys(colors).filter(key=>colors[key as keyof typeof colors]).join(' ');
+  };
+  update();
+  appearance.subscribe(update);
+}
